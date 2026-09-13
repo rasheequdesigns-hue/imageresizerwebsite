@@ -865,6 +865,7 @@ class PDFEngine {
    * 15. JPG TO PDF: Compile multiple images into multi-page PDF with layout controls
    */
   static async imagesToPDF(imageFiles, options = {}) {
+    if (!window.PDFLib) throw new Error('PDF library not loaded. Please refresh the page and try again.');
     const { PDFDocument, PageSizes } = window.PDFLib;
     const doc = await PDFDocument.create();
 
@@ -877,49 +878,68 @@ class PDFEngine {
     const marginMap = { none: 0, small: 20, large: 50 };
     const margin = marginMap[marginLevel] ?? 20;
 
+    // Resolve page dimensions for all supported formats
+    const getPageDims = () => {
+      switch (pageFormat) {
+        case 'Letter': return PageSizes.Letter;
+        case 'Legal':  return PageSizes.Legal;
+        case 'A3':     return PageSizes.A3;
+        default:       return PageSizes.A4;   // covers 'A4' and unknown values
+      }
+    };
+
     for (const file of imageFiles) {
-      const imgBuffer = file instanceof File ? await file.arrayBuffer() : file;
       let embeddedImg;
 
+      // Always use canvas-based conversion for maximum format compatibility
+      // (handles JPG, PNG, WebP, GIF, BMP, HEIC via browser decode)
       try {
-        if (file.type && file.type.includes('png')) {
-          embeddedImg = await doc.embedPng(imgBuffer);
-        } else {
-          embeddedImg = await doc.embedJpg(imgBuffer);
-        }
-      } catch (e) {
-        // Fallback convert to PNG data URL via canvas
         const dataUrl = await this.fileToDataUrl(file);
-        const pngBuf = await this.dataUrlToBuffer(await this.convertImageToPngDataUrl(dataUrl));
+        const pngDataUrl = await this.convertImageToPngDataUrl(dataUrl);
+        const pngBuf = await this.dataUrlToBuffer(pngDataUrl);
         embeddedImg = await doc.embedPng(pngBuf);
+      } catch (canvasErr) {
+        // Final fallback: try direct buffer embedding
+        try {
+          const imgBuffer = await file.arrayBuffer();
+          if (file.type && file.type.includes('png')) {
+            embeddedImg = await doc.embedPng(imgBuffer);
+          } else {
+            embeddedImg = await doc.embedJpg(imgBuffer);
+          }
+        } catch (embedErr) {
+          console.warn('[PDFEngine] Skipping unembeddable image:', file.name, embedErr);
+          continue; // skip this image rather than failing the whole batch
+        }
       }
 
-      let pageWidth, pageHeight;
-      if (pageFormat === 'Letter') {
-        [pageWidth, pageHeight] = PageSizes.Letter;
-      } else if (pageFormat === 'fit') {
-        pageWidth = embeddedImg.width + margin * 2;
-        pageHeight = embeddedImg.height + margin * 2;
-      } else {
-        [pageWidth, pageHeight] = PageSizes.A4;
-      }
+      // Determine base page size
+      let [pageWidth, pageHeight] = pageFormat === 'fit'
+        ? [embeddedImg.width + margin * 2, embeddedImg.height + margin * 2]
+        : getPageDims();
 
-      if (orientation === 'landscape' && pageWidth < pageHeight) {
-        [pageWidth, pageHeight] = [pageHeight, pageWidth];
+      // Apply orientation
+      if (orientation === 'landscape') {
+        if (pageWidth < pageHeight) [pageWidth, pageHeight] = [pageHeight, pageWidth];
+      } else if (orientation === 'portrait') {
+        if (pageWidth > pageHeight) [pageWidth, pageHeight] = [pageHeight, pageWidth];
       } else if (orientation === 'auto') {
+        // Rotate page to match image orientation
         if (embeddedImg.width > embeddedImg.height && pageWidth < pageHeight) {
+          [pageWidth, pageHeight] = [pageHeight, pageWidth];
+        } else if (embeddedImg.width <= embeddedImg.height && pageWidth > pageHeight) {
           [pageWidth, pageHeight] = [pageHeight, pageWidth];
         }
       }
 
       const page = doc.addPage([pageWidth, pageHeight]);
-      const availWidth = pageWidth - margin * 2;
+      const availWidth  = pageWidth  - margin * 2;
       const availHeight = pageHeight - margin * 2;
 
-      const imgAspect = embeddedImg.width / embeddedImg.height;
+      const imgAspect   = embeddedImg.width / embeddedImg.height;
       const availAspect = availWidth / availHeight;
 
-      let drawWidth = availWidth;
+      let drawWidth  = availWidth;
       let drawHeight = availHeight;
 
       if (imgAspect > availAspect) {
@@ -928,11 +948,14 @@ class PDFEngine {
         drawWidth = availHeight * imgAspect;
       }
 
-      const x = margin + (availWidth - drawWidth) / 2;
+      const x = margin + (availWidth  - drawWidth)  / 2;
       const y = margin + (availHeight - drawHeight) / 2;
 
       page.drawImage(embeddedImg, { x, y, width: drawWidth, height: drawHeight });
     }
+
+    const pages = doc.getPageCount();
+    if (pages === 0) throw new Error('No images could be embedded. Please check the image files and try again.');
 
     return await doc.save();
   }

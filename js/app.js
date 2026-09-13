@@ -2441,16 +2441,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         // -- 15. JPG TO PDF CONVERTER --------------------------------------
         else if (tool.id === 'jpg-to-pdf') {
-          if (state.files.length === 0) throw new Error('Please upload one or more images.');
-          setOverlayProgress(20, `Embedding ${state.files.length} image(s) into PDF...`);
-          const orientation = document.querySelector('input[name="orientation"]:checked')?.value || 'auto';
+          if (state.files.length === 0) throw new Error('Please upload one or more images first.');
+          setOverlayProgress(10, `Preparing ${state.files.length} image(s)...`);
+          const orientation = document.querySelector('input[name="orientation"]:checked')?.value || 'portrait';
           const marginLevel = document.getElementById('ctrl-margin-auto')?.checked ? 'small' : 'none';
           const pageFormat  = document.getElementById('ctrl-paper-size')?.value || 'A4';
+          setOverlayProgress(25, `Embedding images into PDF pages...`);
           const bytes = await PDFEngine.imagesToPDF(state.files, { orientation, marginLevel, pageFormat });
-          setOverlayProgress(95, 'Saving PDF...');
+          setOverlayProgress(90, 'Saving PDF...');
           resultBlob = new Blob([bytes], { type: 'application/pdf' });
           filename   = 'compiled_images.pdf';
-          showToast('Images compiled into PDF!', 'success');
+          showToast(`${state.files.length} image(s) compiled into PDF!`, 'success');
         }
         // -- 16. BATCH IMAGE RESIZER ---------------------------------------
         else if (tool.id === 'batch-img-resizer') {
@@ -2748,7 +2749,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const conversionIds = [
       'pdf-to-docx', 'docx-to-pdf', 'pdf-to-xlsx', 'xlsx-to-pdf',
       'pdf-to-pptx', 'pptx-to-pdf', 'pptx-to-excel', 'ppt-to-excel',
-      'pdf-to-jpg', 'jpg-to-pdf', 'webp-converter', 'svg-to-vector',
+      'pdf-to-jpg', 'webp-converter', 'svg-to-vector',
       'font-converter', 'video-to-gif', 'audio-extractor', 'pdf-to-epub', 'dicom-converter'
     ];
     return conversionIds.includes(toolId);
@@ -2844,7 +2845,10 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (tool.id === 'jpg-to-pdf') {
       if (window.PDFEngine && state.files.length > 0) {
         try {
-          const bytes = await PDFEngine.imagesToPDF(state.files);
+          const orientation = document.querySelector('input[name="orientation"]:checked')?.value || 'portrait';
+          const marginLevel = document.getElementById('ctrl-margin-auto')?.checked ? 'small' : 'none';
+          const pageFormat  = document.getElementById('ctrl-paper-size')?.value || 'A4';
+          const bytes = await PDFEngine.imagesToPDF(state.files, { orientation, marginLevel, pageFormat });
           blob = new Blob([bytes], { type: 'application/pdf' });
         } catch (e) {
           blob = await createPdfBlobFromText("Image Document");
