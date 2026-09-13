@@ -1652,18 +1652,37 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // --- 15. JPG TO PDF ---
-  window.renderJpgToPdfGallery = function() {
+  window.renderJpgToPdfGallery = async function() {
     const gallery = document.getElementById('jpg-pdf-gallery');
     if (!gallery) return;
+
+    // Make sure the work area is visible
+    const workArea = document.getElementById('studio-work-area');
+    if (workArea) workArea.classList.remove('hidden');
+    const dropzone = document.getElementById('studio-dropzone');
+    if (dropzone && state.files.length > 0) dropzone.classList.add('hidden');
+
+    // Read all images to data URLs first (parallel), then render — avoids race conditions
+    const dataUrls = await Promise.all(
+      state.files.map(f => new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload  = (e) => resolve(e.target.result);
+        reader.onerror = ()  => resolve('');   // skip unreadable files gracefully
+        reader.readAsDataURL(f);
+      }))
+    );
+
+    // Clear and rebuild gallery synchronously after all reads are complete
     gallery.innerHTML = '';
 
     state.files.forEach((f, idx) => {
+      const dataUrl = dataUrls[idx];
       const card = document.createElement('div');
-      card.className = 'draggable-card p-2 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col items-center justify-between';
+      card.className = 'draggable-card p-2 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col gap-1';
       card.draggable = true;
       card.ondragstart = () => { state.activeDragIndex = idx; card.classList.add('is-dragging'); };
-      card.ondragend = () => { card.classList.remove('is-dragging'); };
-      card.ondragover = (e) => { e.preventDefault(); card.classList.add('drag-over'); };
+      card.ondragend   = () => { card.classList.remove('is-dragging'); };
+      card.ondragover  = (e) => { e.preventDefault(); card.classList.add('drag-over'); };
       card.ondragleave = () => { card.classList.remove('drag-over'); };
       card.ondrop = (e) => {
         e.preventDefault();
@@ -1675,30 +1694,50 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       };
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        card.innerHTML = `
-          <div class="w-full flex justify-between items-center text-[10px] font-bold text-slate-500 mb-1">
-            <span class="truncate max-w-[80px]">${f.name}</span>
-            <button type="button" onclick="removeJpgFile(${idx})" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-          <div class="w-full h-32 flex items-center justify-center bg-slate-50 rounded overflow-hidden">
-            <img src="${e.target.result}" class="max-h-full max-w-full object-contain">
-          </div>
-          <div class="text-[9px] text-slate-400 font-bold mt-1">Order #${idx + 1}</div>
-        `;
-      };
-      reader.readAsDataURL(f);
+      // Header row: file name + remove button
+      const header = document.createElement('div');
+      header.className = 'w-full flex justify-between items-center text-[10px] font-bold text-slate-500';
+      header.innerHTML = `
+        <span class="truncate max-w-[80px]" title="${f.name}">${f.name}</span>
+        <button type="button" onclick="removeJpgFile(${idx})" class="flex-shrink-0 text-rose-500 hover:text-rose-700 ml-1"><i class="fa-solid fa-xmark"></i></button>
+      `;
+
+      // Thumbnail
+      const thumb = document.createElement('div');
+      thumb.className = 'w-full rounded overflow-hidden bg-slate-100 flex items-center justify-center';
+      thumb.style.height = '120px';
+      if (dataUrl) {
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = f.name;
+        img.style.cssText = 'max-height:100%;max-width:100%;object-fit:contain;display:block;';
+        thumb.appendChild(img);
+      } else {
+        thumb.innerHTML = '<i class="fa-solid fa-image text-slate-300 text-3xl"></i>';
+      }
+
+      // Order label
+      const label = document.createElement('div');
+      label.className = 'text-[9px] text-slate-400 font-bold text-center';
+      label.textContent = `Order #${idx + 1}`;
+
+      card.appendChild(header);
+      card.appendChild(thumb);
+      card.appendChild(label);
       gallery.appendChild(card);
     });
 
     const badge = document.getElementById('studio-item-count-badge');
-    if (badge) badge.textContent = `${state.files.length} Photos Queued`;
+    if (badge) badge.textContent = `${state.files.length} Photo${state.files.length !== 1 ? 's' : ''} Queued`;
   };
 
   window.removeJpgFile = function(idx) {
     state.files.splice(idx, 1);
     renderJpgToPdfGallery();
+    if (state.files.length === 0) {
+      document.getElementById('studio-dropzone')?.classList.remove('hidden');
+      document.getElementById('studio-work-area')?.classList.add('hidden');
+    }
   };
 
   // --- 16. BATCH IMAGE RESIZER ---
