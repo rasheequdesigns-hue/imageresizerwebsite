@@ -244,6 +244,29 @@ body {
   box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.25);
 }
 
+/* JPG-to-PDF gallery card — active drag state */
+.jpg-pdf-card {
+  cursor: grab;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, border-color 0.1s ease;
+  touch-action: none;
+}
+.jpg-pdf-card:active {
+  cursor: grabbing;
+}
+.jpg-pdf-card.is-dragging {
+  opacity: 0.35;
+  transform: scale(0.94);
+  border-color: #4f46e5 !important;
+  border-style: dashed !important;
+}
+.jpg-pdf-card.drag-over {
+  border-color: #6366f1 !important;
+  border-style: solid !important;
+  transform: scale(1.03);
+  box-shadow: 0 8px 24px -4px rgba(99, 102, 241, 0.35);
+  background: #f5f3ff;
+}
+
 /* Crop Canvas Interactive Overlay */
 .crop-container {
   position: relative;

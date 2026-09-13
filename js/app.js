@@ -1652,80 +1652,224 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // --- 15. JPG TO PDF ---
+  // Reads all File objects to data-URL strings in parallel
+  async function _readFilesToDataUrls(files) {
+    return Promise.all(files.map(f => new Promise(resolve => {
+      if (!(f instanceof File)) { resolve(''); return; }
+      const r = new FileReader();
+      r.onload  = e => resolve(e.target.result || '');
+      r.onerror = ()  => resolve('');
+      r.readAsDataURL(f);
+    })));
+  }
+
   window.renderJpgToPdfGallery = async function() {
     const gallery = document.getElementById('jpg-pdf-gallery');
     if (!gallery) return;
 
-    // Make sure the work area is visible
+    // Show work area, hide dropzone whenever there are files
     const workArea = document.getElementById('studio-work-area');
-    if (workArea) workArea.classList.remove('hidden');
-    const dropzone = document.getElementById('studio-dropzone');
-    if (dropzone && state.files.length > 0) dropzone.classList.add('hidden');
+    const dropzone  = document.getElementById('studio-dropzone');
+    if (state.files.length > 0) {
+      if (workArea) workArea.classList.remove('hidden');
+      if (dropzone) dropzone.classList.add('hidden');
+    }
 
-    // Read all images to data URLs first (parallel), then render — avoids race conditions
-    const dataUrls = await Promise.all(
-      state.files.map(f => new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload  = (e) => resolve(e.target.result);
-        reader.onerror = ()  => resolve('');   // skip unreadable files gracefully
-        reader.readAsDataURL(f);
-      }))
-    );
+    if (state.files.length === 0) {
+      gallery.innerHTML = '';
+      const badge = document.getElementById('studio-item-count-badge');
+      if (badge) badge.textContent = '0 Photos Queued';
+      return;
+    }
 
-    // Clear and rebuild gallery synchronously after all reads are complete
+    // Show a loading skeleton while reading files
+    gallery.innerHTML = state.files.map(() => `
+      <div class="p-2 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col gap-1 animate-pulse">
+        <div class="h-3 bg-slate-200 rounded w-3/4"></div>
+        <div class="bg-slate-200 rounded w-full" style="height:120px"></div>
+        <div class="h-2 bg-slate-100 rounded w-1/2 mx-auto"></div>
+      </div>`).join('');
+
+    // Read all images in parallel — fully resolved before we touch the DOM
+    const dataUrls = await _readFilesToDataUrls(state.files);
+
+    // Rebuild gallery synchronously from resolved data
     gallery.innerHTML = '';
 
     state.files.forEach((f, idx) => {
-      const dataUrl = dataUrls[idx];
+      const dataUrl  = dataUrls[idx];
+      const isFirst  = idx === 0;
+      const isLast   = idx === state.files.length - 1;
+
       const card = document.createElement('div');
-      card.className = 'draggable-card p-2 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col gap-1';
-      card.draggable = true;
-      card.ondragstart = () => { state.activeDragIndex = idx; card.classList.add('is-dragging'); };
-      card.ondragend   = () => { card.classList.remove('is-dragging'); };
-      card.ondragover  = (e) => { e.preventDefault(); card.classList.add('drag-over'); };
-      card.ondragleave = () => { card.classList.remove('drag-over'); };
-      card.ondrop = (e) => {
-        e.preventDefault();
-        card.classList.remove('drag-over');
-        if (state.activeDragIndex !== null && state.activeDragIndex !== idx) {
-          const moved = state.files.splice(state.activeDragIndex, 1)[0];
-          state.files.splice(idx, 0, moved);
-          renderJpgToPdfGallery();
-        }
-      };
+      card.className = 'jpg-pdf-card draggable-card p-2 bg-white rounded-xl border-2 border-slate-200 shadow-sm flex flex-col gap-1 relative select-none';
+      card.dataset.idx = idx;
+      card.setAttribute('draggable', 'true');
 
-      // Header row: file name + remove button
-      const header = document.createElement('div');
-      header.className = 'w-full flex justify-between items-center text-[10px] font-bold text-slate-500';
-      header.innerHTML = `
-        <span class="truncate max-w-[80px]" title="${f.name}">${f.name}</span>
-        <button type="button" onclick="removeJpgFile(${idx})" class="flex-shrink-0 text-rose-500 hover:text-rose-700 ml-1"><i class="fa-solid fa-xmark"></i></button>
-      `;
+      /* ── thumbnail ── */
+      const thumbWrap = document.createElement('div');
+      thumbWrap.className = 'w-full rounded overflow-hidden bg-slate-100 flex items-center justify-center';
+      thumbWrap.style.cssText = 'height:120px;position:relative;';
 
-      // Thumbnail
-      const thumb = document.createElement('div');
-      thumb.className = 'w-full rounded overflow-hidden bg-slate-100 flex items-center justify-center';
-      thumb.style.height = '120px';
       if (dataUrl) {
-        const img = document.createElement('img');
+        const img = new Image();
         img.src = dataUrl;
         img.alt = f.name;
         img.style.cssText = 'max-height:100%;max-width:100%;object-fit:contain;display:block;';
-        thumb.appendChild(img);
+        // drag-handle overlay so clicking the image doesn't open file dialog
+        img.draggable = false;
+        thumbWrap.appendChild(img);
       } else {
-        thumb.innerHTML = '<i class="fa-solid fa-image text-slate-300 text-3xl"></i>';
+        thumbWrap.innerHTML = '<i class="fa-solid fa-image-slash text-slate-300 text-3xl"></i>';
       }
 
-      // Order label
-      const label = document.createElement('div');
-      label.className = 'text-[9px] text-slate-400 font-bold text-center';
-      label.textContent = `Order #${idx + 1}`;
+      /* ── header: filename + remove ── */
+      const header = document.createElement('div');
+      header.className = 'w-full flex items-center justify-between gap-1';
+      header.innerHTML = `
+        <span class="truncate text-[10px] font-bold text-slate-600 flex-1" title="${f.name}">${f.name}</span>
+        <button type="button" data-action="remove" data-idx="${idx}"
+          class="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-rose-50 hover:bg-rose-100 text-rose-500 hover:text-rose-700 transition"
+          title="Remove image">
+          <i class="fa-solid fa-xmark text-[9px]"></i>
+        </button>`;
 
+      /* ── footer: order label + move arrows ── */
+      const footer = document.createElement('div');
+      footer.className = 'flex items-center justify-between mt-0.5';
+      footer.innerHTML = `
+        <span class="text-[9px] text-slate-400 font-bold">Order #${idx + 1}</span>
+        <div class="flex gap-0.5">
+          <button type="button" data-action="move-left" data-idx="${idx}"
+            class="w-5 h-5 flex items-center justify-center rounded bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-500 transition text-[9px]${isFirst ? ' opacity-30 pointer-events-none' : ''}"
+            title="Move left / earlier" ${isFirst ? 'disabled' : ''}>
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <button type="button" data-action="move-right" data-idx="${idx}"
+            class="w-5 h-5 flex items-center justify-center rounded bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-500 transition text-[9px]${isLast ? ' opacity-30 pointer-events-none' : ''}"
+            title="Move right / later" ${isLast ? 'disabled' : ''}>
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>`;
+
+      card.appendChild(thumbWrap);
       card.appendChild(header);
-      card.appendChild(thumb);
-      card.appendChild(label);
+      card.appendChild(footer);
       gallery.appendChild(card);
+
+      /* ── desktop drag-and-drop ── */
+      card.addEventListener('dragstart', e => {
+        state.activeDragIndex = idx;
+        setTimeout(() => card.classList.add('is-dragging'), 0);
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('is-dragging');
+        gallery.querySelectorAll('.jpg-pdf-card').forEach(c => c.classList.remove('drag-over'));
+      });
+      card.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        gallery.querySelectorAll('.jpg-pdf-card').forEach(c => c.classList.remove('drag-over'));
+        card.classList.add('drag-over');
+      });
+      card.addEventListener('dragleave', e => {
+        if (!card.contains(e.relatedTarget)) card.classList.remove('drag-over');
+      });
+      card.addEventListener('drop', e => {
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        const from = state.activeDragIndex;
+        const to   = idx;
+        if (from !== null && from !== to) {
+          const moved = state.files.splice(from, 1)[0];
+          state.files.splice(to, 0, moved);
+          renderJpgToPdfGallery();
+        }
+      });
+
+      /* ── touch drag-and-drop ── */
+      let touchClone = null, touchFromIdx = null;
+      card.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) return;
+        touchFromIdx = idx;
+        const t = e.touches[0];
+        // build a floating clone
+        touchClone = card.cloneNode(true);
+        Object.assign(touchClone.style, {
+          position: 'fixed', zIndex: 9999, pointerEvents: 'none', opacity: '0.85',
+          width: card.offsetWidth + 'px', borderRadius: '12px',
+          left: (t.clientX - card.offsetWidth / 2) + 'px',
+          top:  (t.clientY - 70) + 'px',
+          boxShadow: '0 12px 32px rgba(79,70,229,0.3)',
+          transform: 'scale(1.06)'
+        });
+        document.body.appendChild(touchClone);
+        card.style.opacity = '0.4';
+      }, { passive: true });
+
+      card.addEventListener('touchmove', e => {
+        if (!touchClone) return;
+        e.preventDefault();
+        const t = e.touches[0];
+        touchClone.style.left = (t.clientX - parseInt(touchClone.style.width) / 2) + 'px';
+        touchClone.style.top  = (t.clientY - 70) + 'px';
+        // highlight the card we're hovering over
+        gallery.querySelectorAll('.jpg-pdf-card').forEach(c => c.classList.remove('drag-over'));
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        const target = el && el.closest('.jpg-pdf-card');
+        if (target && target !== card) target.classList.add('drag-over');
+      }, { passive: false });
+
+      card.addEventListener('touchend', e => {
+        if (!touchClone) return;
+        const t = e.changedTouches[0];
+        if (touchClone) { touchClone.remove(); touchClone = null; }
+        card.style.opacity = '';
+        gallery.querySelectorAll('.jpg-pdf-card').forEach(c => c.classList.remove('drag-over'));
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        const target = el && el.closest('.jpg-pdf-card');
+        if (target && target !== card) {
+          const toIdx = parseInt(target.dataset.idx);
+          if (!isNaN(toIdx) && touchFromIdx !== null && touchFromIdx !== toIdx) {
+            const moved = state.files.splice(touchFromIdx, 1)[0];
+            state.files.splice(toIdx, 0, moved);
+            renderJpgToPdfGallery();
+          }
+        }
+        touchFromIdx = null;
+      }, { passive: true });
     });
+
+    /* ── delegated click handler for buttons inside cards ── */
+    gallery.onclick = null; // reset before re-assigning
+    gallery.addEventListener('click', function _galleryClick(e) {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const i = parseInt(btn.dataset.idx);
+      if (isNaN(i)) return;
+
+      if (action === 'remove') {
+        state.files.splice(i, 1);
+        if (state.files.length === 0) {
+          document.getElementById('studio-dropzone')?.classList.remove('hidden');
+          document.getElementById('studio-work-area')?.classList.add('hidden');
+          gallery.innerHTML = '';
+          const badge = document.getElementById('studio-item-count-badge');
+          if (badge) badge.textContent = '0 Photos Queued';
+          gallery.removeEventListener('click', _galleryClick);
+          return;
+        }
+        renderJpgToPdfGallery();
+      } else if (action === 'move-left' && i > 0) {
+        [state.files[i - 1], state.files[i]] = [state.files[i], state.files[i - 1]];
+        renderJpgToPdfGallery();
+      } else if (action === 'move-right' && i < state.files.length - 1) {
+        [state.files[i], state.files[i + 1]] = [state.files[i + 1], state.files[i]];
+        renderJpgToPdfGallery();
+      }
+    }, { once: true });  // once:true — re-added on each render so no duplicate listeners
 
     const badge = document.getElementById('studio-item-count-badge');
     if (badge) badge.textContent = `${state.files.length} Photo${state.files.length !== 1 ? 's' : ''} Queued`;
@@ -1733,10 +1877,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.removeJpgFile = function(idx) {
     state.files.splice(idx, 1);
-    renderJpgToPdfGallery();
     if (state.files.length === 0) {
       document.getElementById('studio-dropzone')?.classList.remove('hidden');
       document.getElementById('studio-work-area')?.classList.add('hidden');
+      const gallery = document.getElementById('jpg-pdf-gallery');
+      if (gallery) gallery.innerHTML = '';
+      const badge = document.getElementById('studio-item-count-badge');
+      if (badge) badge.textContent = '0 Photos Queued';
+    } else {
+      renderJpgToPdfGallery();
     }
   };
 
