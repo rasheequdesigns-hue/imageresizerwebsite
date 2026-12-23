@@ -171,7 +171,7 @@
 
       // Close open context menu on outside click
       document.addEventListener('click', (e) => {
-        if (!e.target.closest('.drive-ctx-wrap')) {
+        if (!e.target.closest('.drive-ctx-portal') && !e.target.closest('[data-ctx-toggle]')) {
           this._closeAllContextMenus();
         }
       });
@@ -327,7 +327,7 @@
     _renderListRow(item) {
       const ic = iconForItem(item);
       return `
-        <div data-item-id="${esc(item.id)}" class="drive-item grid grid-cols-12 gap-2 px-4 py-3 items-center hover:bg-slate-50 cursor-pointer transition">
+        <div data-item-id="${esc(item.id)}" class="drive-item drive-row grid grid-cols-12 gap-2 px-4 py-3 items-center cursor-pointer transition">
           <div class="col-span-6 sm:col-span-5 flex items-center gap-3 min-w-0">
             <div class="w-8 h-8 rounded-lg ${ic.bg} flex items-center justify-center shrink-0">
               <i class="fa-solid ${ic.icon} ${ic.color} text-sm"></i>
@@ -346,36 +346,105 @@
 
     _renderContextMenuButton(item) {
       return `
-        <div class="drive-ctx-wrap relative shrink-0" onclick="event.stopPropagation()">
-          <button type="button" data-ctx-toggle="${esc(item.id)}" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition" aria-label="More options">
+        <div class="relative shrink-0" onclick="event.stopPropagation()">
+          <button type="button" data-ctx-toggle="${esc(item.id)}" class="drive-icon-btn w-7 h-7 flex items-center justify-center" aria-label="More options" aria-haspopup="menu">
             <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
           </button>
-          <div id="ctx-menu-${esc(item.id)}" class="drive-ctx-menu hidden absolute right-0 top-8 w-44 bg-white border border-slate-200 rounded-xl shadow-xl py-1 z-40">
-            <button type="button" data-ctx-action="open" data-id="${esc(item.id)}" class="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-              <i class="fa-solid ${item.type === 'folder' ? 'fa-folder-open' : 'fa-eye'} w-4 text-indigo-500"></i> ${item.type === 'folder' ? 'Open' : (item.type === 'doc' ? 'Edit Document' : 'Preview')}
-            </button>
-            <button type="button" data-ctx-action="rename" data-id="${esc(item.id)}" class="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-              <i class="fa-solid fa-pen w-4 text-slate-500"></i> Rename
-            </button>
-            <button type="button" data-ctx-action="move" data-id="${esc(item.id)}" class="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-              <i class="fa-solid fa-folder-tree w-4 text-amber-500"></i> Move to Folder
-            </button>
-            ${item.type !== 'folder' ? `
-              <button type="button" data-ctx-action="download" data-id="${esc(item.id)}" class="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-                <i class="fa-solid fa-download w-4 text-emerald-600"></i> Download
-              </button>
-            ` : ''}
-            <div class="border-t border-slate-100 my-1"></div>
-            <button type="button" data-ctx-action="delete" data-id="${esc(item.id)}" class="w-full text-left px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-2">
-              <i class="fa-solid fa-trash-can w-4"></i> Delete
-            </button>
-          </div>
         </div>
       `;
     },
 
     _closeAllContextMenus() {
-      document.querySelectorAll('.drive-ctx-menu').forEach(m => m.classList.add('hidden'));
+      document.querySelectorAll('.drive-ctx-portal').forEach(m => m.remove());
+      this._openMenuId = null;
+    },
+
+    _openContextMenu(item, anchorEl) {
+      document.querySelectorAll('.drive-ctx-portal').forEach(m => m.remove());
+      this._openMenuId = item.id;
+      const portal = document.createElement('div');
+      portal.className = 'drive-ctx-portal';
+      portal.setAttribute('role', 'menu');
+
+      const openLabel = item.type === 'folder' ? 'Open' : (item.type === 'doc' ? 'Edit Document' : 'Preview');
+      const openIcon = item.type === 'folder' ? 'fa-folder-open' : (item.type === 'doc' ? 'fa-file-pen' : 'fa-eye');
+
+      portal.innerHTML = `
+        <button type="button" class="drive-menu-item" data-act="open" role="menuitem">
+          <i class="fa-solid ${openIcon} w-4"></i> ${openLabel}
+        </button>
+        <button type="button" class="drive-menu-item" data-act="rename" role="menuitem">
+          <i class="fa-solid fa-pen w-4"></i> Rename
+        </button>
+        <button type="button" class="drive-menu-item" data-act="move" role="menuitem">
+          <i class="fa-solid fa-folder-tree w-4"></i> Move to Folder
+        </button>
+        <button type="button" class="drive-menu-item" data-act="duplicate" role="menuitem">
+          <i class="fa-solid fa-clone w-4"></i> Duplicate
+        </button>
+        ${item.type === 'folder'
+          ? `<button type="button" class="drive-menu-item" data-act="download-zip" role="menuitem">
+               <i class="fa-solid fa-file-zipper w-4"></i> Download (ZIP)
+             </button>`
+          : `<button type="button" class="drive-menu-item" data-act="download" role="menuitem">
+               <i class="fa-solid fa-download w-4"></i> Download
+             </button>`}
+        <div class="drive-menu-sep"></div>
+        <button type="button" class="drive-menu-item drive-menu-danger" data-act="delete" role="menuitem">
+          <i class="fa-solid fa-trash-can w-4"></i> Delete
+        </button>
+      `;
+      document.body.appendChild(portal);
+
+      // Position relative to the anchor, flipping near viewport edges
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = portal.offsetWidth;
+      const ph = portal.offsetHeight;
+      const gap = 6;
+      let left = rect.right - pw;
+      let top = rect.bottom + gap;
+      if (left < 8) left = 8;
+      if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
+      if (top + ph > window.innerHeight - 8) top = rect.top - ph - gap;
+      if (top < 8) top = 8;
+      portal.style.left = `${left}px`;
+      portal.style.top = `${top}px`;
+
+      portal.querySelectorAll('[data-act]').forEach(btn => {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
+          this._closeAllContextMenus();
+          await this._handleContextAction(btn.dataset.act, item);
+        };
+      });
+    },
+
+    async _handleContextAction(action, item) {
+      const id = item.id;
+      if (action === 'open') {
+        if (item.type === 'folder') this.openFolder(item.id);
+        else if (item.type === 'doc') window.location.hash = `#documents/${item.id}`;
+        else FilePreviewModal.open(item);
+      } else if (action === 'rename') {
+        this._openRenameDialog(item);
+      } else if (action === 'move') {
+        this._openMoveModal(item);
+      } else if (action === 'download') {
+        await this.downloadItem(item);
+      } else if (action === 'download-zip') {
+        await this.downloadFolderAsZip(item);
+      } else if (action === 'duplicate') {
+        await this.duplicateItem(item);
+      } else if (action === 'delete') {
+        const msg = item.type === 'folder'
+          ? `Delete folder "${item.name}" and everything inside it?`
+          : `Delete "${item.name}"?`;
+        if (confirm(msg)) {
+          await DriveStorage.deleteItem(id);
+          notify('Deleted.', 'info');
+          this._refreshItems();
+        }
+      }
     },
 
     _bindItemEvents(box) {
@@ -395,49 +464,16 @@
       });
 
       box.querySelectorAll('[data-ctx-toggle]').forEach(btn => {
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          const menu = document.getElementById(`ctx-menu-${btn.dataset.ctxToggle}`);
-          const wasHidden = menu?.classList.contains('hidden');
-          this._closeAllContextMenus();
-          if (menu && wasHidden) menu.classList.remove('hidden');
-        };
-      });
-
-      box.querySelectorAll('[data-ctx-action]').forEach(btn => {
         btn.onclick = async (e) => {
           e.stopPropagation();
-          this._closeAllContextMenus();
-          const action = btn.dataset.ctxAction;
-          const id = btn.dataset.id;
+          const id = btn.dataset.ctxToggle;
+          if (this._openMenuId === id) {
+            this._closeAllContextMenus();
+            return;
+          }
           const item = await DriveStorage.getItem(id);
           if (!item) return;
-
-          if (action === 'open') {
-            if (item.type === 'folder') this.openFolder(item.id);
-            else if (item.type === 'doc') window.location.hash = `#documents/${item.id}`;
-            else FilePreviewModal.open(item);
-          } else if (action === 'rename') {
-            const next = prompt('Enter new name:', item.name);
-            if (next && next.trim()) {
-              await DriveStorage.renameItem(id, next.trim());
-              notify('Renamed successfully.', 'success');
-              this._refreshItems();
-            }
-          } else if (action === 'move') {
-            this._openMoveModal(item);
-          } else if (action === 'download') {
-            await this.downloadItem(item);
-          } else if (action === 'delete') {
-            const msg = item.type === 'folder'
-              ? `Delete folder "${item.name}" and everything inside it?`
-              : `Delete "${item.name}"?`;
-            if (confirm(msg)) {
-              await DriveStorage.deleteItem(id);
-              notify('Deleted.', 'info');
-              this._refreshItems();
-            }
-          }
+          this._openContextMenu(item, btn);
         };
       });
     },
@@ -462,6 +498,134 @@
       a.download = filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+
+    _openRenameDialog(item) {
+      const modalId = 'drive-rename-modal';
+      document.getElementById(modalId)?.remove();
+
+      const modal = document.createElement('div');
+      modal.id = modalId;
+      modal.className = 'fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4';
+      modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+      modal.innerHTML = `
+        <form id="drive-rename-form" class="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-4">
+          <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-pen text-indigo-500"></i> Rename
+          </h3>
+          <input type="text" id="drive-rename-name" value="${esc(item.name)}" required class="custom-input w-full text-sm font-bold">
+          <div class="flex justify-end gap-2">
+            <button type="button" data-rename-cancel class="drive-btn-secondary px-4 py-2 rounded-xl text-xs font-bold">Cancel</button>
+            <button type="submit" class="btn-gradient px-5 py-2 rounded-xl text-xs font-extrabold">Save</button>
+          </div>
+        </form>
+      `;
+      document.body.appendChild(modal);
+
+      const inp = document.getElementById('drive-rename-name');
+      inp?.focus();
+      const dot = item.name.lastIndexOf('.');
+      if (dot > 0) inp?.setSelectionRange(0, dot);
+      else inp?.select();
+
+      modal.querySelector('[data-rename-cancel]').onclick = () => modal.remove();
+      document.getElementById('drive-rename-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const next = inp.value.trim();
+        if (!next) return;
+        await DriveStorage.renameItem(item.id, next);
+        modal.remove();
+        notify('Renamed successfully.', 'success');
+        this._refreshItems();
+      };
+    },
+
+    async downloadFolderAsZip(folderItem) {
+      if (!window.JSZip) { notify('ZIP library not loaded.', 'error'); return; }
+      notify('Preparing ZIP...', 'info');
+
+      const uniqueName = (name, used) => {
+        if (!used.has(name)) { used.add(name); return name; }
+        const dot = name.lastIndexOf('.');
+        const base = dot > 0 ? name.slice(0, dot) : name;
+        const ext = dot > 0 ? name.slice(dot) : '';
+        let i = 2, cand;
+        do { cand = `${base} (${i})${ext}`; i++; } while (used.has(cand));
+        used.add(cand);
+        return cand;
+      };
+
+      const zip = new window.JSZip();
+      const addFolder = async (folderId, zipFolder) => {
+        const children = await DriveStorage.getChildren(folderId);
+        const used = new Set();
+        for (const child of children) {
+          const safe = uniqueName(child.name, used);
+          if (child.type === 'folder') {
+            await addFolder(child.id, zipFolder.folder(safe));
+          } else if (child.type === 'doc') {
+            const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(child.name)}</title></head><body style="font-family:sans-serif;max-width:800px;margin:40px auto;line-height:1.6">${child.content || ''}</body></html>`;
+            zipFolder.file(`${safe}.html`, html);
+          } else {
+            const blob = await DriveStorage.getBlob(child.id);
+            if (blob) zipFolder.file(safe, blob);
+          }
+        }
+      };
+
+      await addFolder(folderItem.id, zip.folder(folderItem.name || 'folder'));
+      const content = await zip.generateAsync({ type: 'blob' });
+      this._triggerDownload(content, `${(folderItem.name || 'folder').trim()}.zip`);
+      notify('ZIP downloaded.', 'success');
+    },
+
+    async duplicateItem(item) {
+      const dot = (item.type === 'folder' || item.type === 'doc') ? -1 : item.name.lastIndexOf('.');
+      const base = dot > 0 ? item.name.slice(0, dot) : item.name;
+      const ext = dot > 0 ? item.name.slice(dot) : '';
+      const copyName = `${base} (copy)${ext}`;
+
+      if (item.type === 'folder') {
+        await this._duplicateFolder(item.id, item.parentId, copyName);
+      } else if (item.type === 'doc') {
+        await DriveStorage.createDoc(copyName, item.parentId, item.content || '<p></p>');
+      } else {
+        const blob = await DriveStorage.getBlob(item.id);
+        await DriveStorage.saveFileBlob({
+          name: copyName,
+          blob: blob || new Blob([]),
+          mimeType: item.mimeType,
+          parentId: item.parentId,
+          thumbnail: item.thumbnail || null,
+          isScan: item.isScan,
+          pageCount: item.pageCount
+        });
+      }
+      notify('Duplicated.', 'success');
+      this._refreshItems();
+    },
+
+    async _duplicateFolder(folderId, parentId, name) {
+      const newFolder = await DriveStorage.createFolder(name, parentId);
+      const children = await DriveStorage.getChildren(folderId);
+      for (const child of children) {
+        if (child.type === 'folder') {
+          await this._duplicateFolder(child.id, newFolder.id, child.name);
+        } else if (child.type === 'doc') {
+          await DriveStorage.createDoc(child.name, newFolder.id, child.content || '<p></p>');
+        } else {
+          const blob = await DriveStorage.getBlob(child.id);
+          await DriveStorage.saveFileBlob({
+            name: child.name,
+            blob: blob || new Blob([]),
+            mimeType: child.mimeType,
+            parentId: newFolder.id,
+            thumbnail: child.thumbnail || null,
+            isScan: child.isScan,
+            pageCount: child.pageCount
+          });
+        }
+      }
     },
 
     async _openMoveModal(item) {
@@ -850,6 +1014,7 @@
       modal.id = 'drive-preview-modal';
       modal.className = 'fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in';
       const cleanup = () => { URL.revokeObjectURL(url); modal.remove(); };
+      modal._cleanup = cleanup;
       modal.onclick = (e) => { if (e.target === modal) cleanup(); };
 
       let bodyHtml = '';
@@ -892,6 +1057,20 @@
       document.getElementById('dp-close').onclick = cleanup;
     }
   };
+
+  // ── Global dismissal: Escape closes menus & dialogs ─────────────────────────
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    DocumentsWorkspace._closeAllContextMenus();
+    ['drive-rename-modal', 'drive-move-modal', 'drive-create-folder-modal'].forEach(id => {
+      document.getElementById(id)?.remove();
+    });
+    const pv = document.getElementById('drive-preview-modal');
+    if (pv) {
+      if (typeof pv._cleanup === 'function') pv._cleanup();
+      else pv.remove();
+    }
+  });
 
   window.DocumentsWorkspace = DocumentsWorkspace;
   window.FloatingActionMenu = FloatingActionMenu;
