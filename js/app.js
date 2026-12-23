@@ -122,6 +122,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.TOOLS = TOOLS;
 
+  // Short, fixed category labels used on the pastel-glass bento cards
+  const CATEGORY_LABELS = {
+    'pdf-core': 'PDF',
+    'pdf-convert': 'Convert',
+    'image-tools': 'Image',
+    'design-prepress': 'Design',
+    'print-packaging': 'Print',
+    'video-motion': 'Video',
+    'fonts-typography': 'Fonts',
+    'developer-tools': 'Developer',
+    'cad-blueprints': 'CAD',
+    'legal-medical': 'Legal',
+    'publishing-ebooks': 'Publishing',
+    'threed-motion': '3D',
+    'security-ai-data': 'Security'
+  };
+
+  // Maximum ONE badge per card — colour is fixed by badge type
+  function badgeClass(badge) {
+    const b = (badge || '').toUpperCase();
+    if (b.includes('NEW')) return 'badge-new';   // green
+    if (b.includes('AI')) return 'badge-ai';     // violet
+    if (b.includes('CORE')) return 'badge-core'; // blue
+    return 'badge-default';
+  }
+
+  // Curated "Popular Tools" (rendered as a compact ranked strip)
+  const POPULAR_IDS = ['image-cropper', 'pdf-merger', 'document-scanner', 'batch-img-resizer', 'pdf-to-docx', 'qr-code-generator', 'pdf-compressor-smart', 'ai-pdf-summarizer'];
+
   const toolGrid = document.getElementById('tool-grid');
   const searchInput = document.getElementById('tool-search');
   const categoryTabs = document.querySelectorAll('.category-tab');
@@ -148,10 +177,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const totalCount = TOOLS.length;
-    const heroCount = document.querySelector('[data-tool-count]');
-    if (heroCount) heroCount.textContent = totalCount;
+    document.querySelectorAll('[data-tool-count]').forEach(el => { el.textContent = totalCount; });
     const brandCount = document.getElementById('brand-tool-count');
-    if (brandCount) brandCount.textContent = `${totalCount} FREE`;
+    if (brandCount) brandCount.textContent = `${totalCount}`;
     document.querySelectorAll('[data-search-placeholder]').forEach(inp => { inp.placeholder = `Search ${totalCount}+ free tools...`; });
     const allTab = document.querySelector('.category-tab[data-category="all"]');
     if (allTab) allTab.textContent = `All ${totalCount} Tools`;
@@ -168,18 +196,19 @@ document.addEventListener('DOMContentLoaded', () => {
       const msg = document.createElement('div');
       msg.className = 'col-span-full text-center py-16 space-y-4 animate-fade-in';
       msg.innerHTML = `
-        <div class="w-16 h-16 mx-auto rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center text-3xl shadow-inner"><i class="fa-solid fa-magnifying-glass"></i></div>
-        <h3 class="text-xl font-extrabold text-slate-900">No Matching Tools Found</h3>
-        <p class="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">Try searching with a different keyword or select another category.</p>
+        <div class="w-16 h-16 mx-auto rounded-3xl glass-card !rounded-3xl text-[var(--text-soft)] flex items-center justify-center text-3xl"><i class="fa-solid fa-magnifying-glass"></i></div>
+        <h3 class="text-xl font-extrabold text-[var(--text-main)]">No Matching Tools Found</h3>
+        <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">Try searching with a different keyword or select another category.</p>
       `;
       toolGrid.appendChild(msg);
       return;
     }
 
-    visibleTools.forEach(tool => {
+    visibleTools.forEach((tool, i) => {
       const card = document.createElement('div');
-      card.className = 'tool-card animate-fade-in relative';
+      card.className = 'tool-card animate-fade-in';
       card.dataset.category = tool.category;
+      card.style.animationDelay = `${Math.min(i * 0.035, 0.42)}s`;
       card.onclick = () => {
         if (tool.id === 'document-scanner' && window.CameraScanner) {
           if (window.openDocumentScanner) { window.openDocumentScanner(); return; }
@@ -187,23 +216,55 @@ document.addEventListener('DOMContentLoaded', () => {
         window.location.hash = `#tool/${tool.id}`;
       };
 
-      const badgeHtml = tool.badge ? `<span class="tool-badge bg-gradient-to-r ${tool.color} text-white">${tool.badge}</span>` : '';
+      const catLabel = CATEGORY_LABELS[tool.category] || tool.category;
+      const badgeHtml = tool.badge ? `<span class="tool-badge ${badgeClass(tool.badge)}">${tool.badge}</span>` : '';
 
       card.innerHTML = `
         ${badgeHtml}
-        <div class="tool-icon-wrapper bg-gradient-to-r ${tool.color} text-white relative">
-          <i class="fa-solid ${tool.icon}"></i>
-        </div>
-        <h3 class="font-bold text-base mb-1 text-slate-900 flex items-center gap-1.5">
-          ${tool.name}
-        </h3>
-        <p class="text-xs text-muted leading-relaxed">${tool.description}</p>`;
+        <div class="tool-icon-wrapper"><i class="fa-solid ${tool.icon}"></i></div>
+        <h3 class="tool-title">${tool.name}</h3>
+        <p class="tool-desc">${tool.description}</p>
+        <div class="tool-card-foot">
+          <span class="tool-cat-tag">${catLabel}</span>
+          <span class="tool-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+        </div>`;
       toolGrid.appendChild(card);
     });
   }
   window.renderTools = renderTools;
   window.addEventListener('storage', () => renderTools());
   renderTools();
+
+  // Popular Tools — compact ranked strip (01, 02, …) shown on the home page
+  function renderPopular() {
+    const row = document.getElementById('popular-row');
+    if (!row) return;
+    row.innerHTML = '';
+    const tools = POPULAR_IDS.map(id => TOOLS.find(t => t.id === id)).filter(Boolean);
+    tools.forEach((tool, i) => {
+      const card = document.createElement('div');
+      card.className = 'tool-card tool-card--compact animate-fade-in';
+      card.dataset.category = tool.category;
+      card.style.animationDelay = `${i * 0.05}s`;
+      card.onclick = () => {
+        if (tool.id === 'document-scanner' && window.CameraScanner && window.openDocumentScanner) { window.openDocumentScanner(); return; }
+        window.location.hash = `#tool/${tool.id}`;
+      };
+      const catLabel = CATEGORY_LABELS[tool.category] || tool.category;
+      card.innerHTML = `
+        <span class="tool-index">${String(i + 1).padStart(2, '0')}</span>
+        <div class="tool-icon-wrapper"><i class="fa-solid ${tool.icon}"></i></div>
+        <h3 class="tool-title">${tool.name}</h3>
+        <p class="tool-desc">${tool.description}</p>
+        <div class="tool-card-foot">
+          <span class="tool-cat-tag">${catLabel}</span>
+          <span class="tool-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+        </div>`;
+      row.appendChild(card);
+    });
+  }
+  window.renderPopular = renderPopular;
+  renderPopular();
 
   // Runs a tool search and guarantees the grid is visible (even from inside a tool).
   function performSearch(query) {
@@ -389,10 +450,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   function setActiveCategory(category) {
-    categoryTabs.forEach(t => t.classList.remove('active', 'bg-indigo-600', 'text-white'));
+    categoryTabs.forEach(t => t.classList.remove('active'));
     const target = document.querySelector(`.category-tab[data-category="${category}"]`)
       || document.querySelector('.category-tab[data-category="all"]');
-    if (target) target.classList.add('active', 'bg-indigo-600', 'text-white');
+    if (target) target.classList.add('active');
   }
 
   // Reset the tool grid to its unfiltered default state (search + category).
@@ -711,7 +772,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let studioBodyLeft = '';
     if (isCropper) {
-      studioBodyLeft = `<div class="glass-card p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">${renderToolSpecificWorkArea(tool)}</div>`;
+      studioBodyLeft = `<div class="studio-workspace p-4 sm:p-6">${renderToolSpecificWorkArea(tool)}</div>`;
     } else if (isTextInputTool) {
       let placeholder = 'Enter your text or values here...';
       if (tool.id === 'text-case-transformer') placeholder = 'Paste or type text to transform case...\n\nExample: The Quick Brown Fox';
@@ -720,16 +781,16 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (tool.id === 'color-contrast-wcag') placeholder = 'Enter hex pairs to test (one pair per line):\n#FFFFFF on #000000';
       else if (tool.id === 'opengraph-builder') placeholder = 'Configure OpenGraph tags via sidebar.';
       studioBodyLeft = `
-        <div class="p-6 bg-white border-2 border-slate-200 rounded-2xl shadow-sm space-y-4">
+        <div class="studio-workspace p-6 space-y-4">
           <div class="flex items-center justify-between">
-            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2"><i class="fa-solid fa-keyboard text-indigo-600"></i> Input Area</label>
-            <button type="button" onclick="clearTextInput()" class="text-[11px] text-slate-400 hover:text-red-500 underline">Clear</button>
+            <label class="text-xs font-bold text-[var(--text-soft)] uppercase tracking-wider flex items-center gap-2"><i class="fa-solid fa-keyboard text-[var(--cat)]"></i> Input Area</label>
+            <button type="button" onclick="clearTextInput()" class="text-[11px] text-[var(--text-soft)] hover:text-[var(--c-pdf)] underline">Clear</button>
           </div>
           <textarea id="studio-text-input" rows="12" class="custom-input w-full text-sm font-mono" placeholder="${placeholder}"></textarea>
-          <div id="text-output-preview" class="hidden pt-4 border-t border-slate-100 space-y-3">
-            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider"><i class="fa-solid fa-check-double text-emerald-600"></i> Output Result</label>
-            <pre id="text-output-content" class="bg-slate-50 p-4 rounded-xl text-xs font-mono text-slate-800 whitespace-pre-wrap max-h-80 overflow-y-auto"></pre>
-            <button onclick="copyTextOutput()" class="text-xs px-3 py-1.5 rounded bg-indigo-600 text-white font-bold hover:bg-indigo-500 transition"><i class="fa-solid fa-copy"></i> Copy to Clipboard</button>
+          <div id="text-output-preview" class="hidden pt-4 border-t border-[var(--glass-border)] space-y-3">
+            <label class="text-xs font-bold text-[var(--text-soft)] uppercase tracking-wider"><i class="fa-solid fa-check-double text-[var(--c-secure)]"></i> Output Result</label>
+            <pre id="text-output-content" class="bg-[var(--bg-secondary)] p-4 rounded-xl text-xs font-mono text-[var(--text-main)] whitespace-pre-wrap max-h-80 overflow-y-auto"></pre>
+            <button onclick="copyTextOutput()" class="btn-pill text-xs px-3.5 py-2"><i class="fa-solid fa-copy"></i> Copy to Clipboard</button>
           </div>
         </div>
         <div id="studio-processing-status" class="hidden p-4 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center gap-3">
@@ -738,7 +799,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>`;
     } else if (isFormTool) {
       studioBodyLeft = `
-        <div id="studio-work-area" class="glass-card p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div id="studio-work-area" class="studio-workspace p-5 sm:p-6 space-y-4">
           ${renderToolSpecificWorkArea(tool)}
         </div>
         <div id="studio-processing-status" class="hidden p-4 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center gap-3">
@@ -747,21 +808,21 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>`;
     } else {
       studioBodyLeft = `
-        <div id="studio-dropzone" class="dropzone p-12 text-center cursor-pointer flex flex-col items-center justify-center min-h-[280px] bg-white border-2 border-dashed border-indigo-200 rounded-2xl hover:border-indigo-500 transition shadow-sm">
+        <div id="studio-dropzone" class="dropzone p-12 text-center cursor-pointer flex flex-col items-center justify-center min-h-[280px] bg-white border-2 border-dashed border-[var(--glass-border)] rounded-2xl transition shadow-sm">
           <input type="file" id="studio-file-input" class="hidden" accept="${tool.accept || '*'}" ${tool.multiple ? 'multiple' : ''}>
-          <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-3xl mb-3 shadow-inner"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-          <p class="font-extrabold text-base text-slate-800 mb-1">Click to upload${tool.multiple ? ' one or more files' : ' a file'} or drag &amp; drop</p>
-          <p class="text-xs text-slate-400">Supported: ${acceptHint}</p>
+          <div class="cat-chip w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mb-3"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+          <p class="font-extrabold text-base text-[var(--text-main)] mb-1">Click to upload${tool.multiple ? ' one or more files' : ' a file'} or drag &amp; drop</p>
+          <p class="text-xs text-[var(--text-soft)]">Supported: ${acceptHint}</p>
         </div>
-        <div id="studio-work-area" class="hidden p-6 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="flex flex-wrap justify-between items-center pb-3 border-b border-slate-200 gap-2">
+        <div id="studio-work-area" class="studio-workspace hidden p-6 space-y-4">
+          <div class="flex flex-wrap justify-between items-center pb-3 border-b border-[var(--glass-border)] gap-2">
             <div class="flex items-center gap-2">
-              <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2"><i class="fa-solid ${workArea.icon} text-indigo-600"></i> ${workArea.title}</h3>
-              <span id="studio-item-count-badge" class="text-xs font-extrabold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full border border-indigo-200"></span>
+              <h3 class="font-extrabold text-sm text-[var(--text-main)] flex items-center gap-2"><i class="fa-solid ${workArea.icon} text-[var(--cat)]"></i> ${workArea.title}</h3>
+              <span id="studio-item-count-badge" class="cat-chip text-xs font-extrabold px-2.5 py-0.5 rounded-full"></span>
             </div>
             <div class="flex gap-2">
-              ${tool.uiType === TOOL_UI_TYPES.PDF_PAGE_ORGANIZER ? `<button type="button" onclick="rotateAllPages(90)" class="text-xs px-2.5 py-1 rounded bg-slate-100 font-bold hover:bg-slate-200 transition text-slate-700"><i class="fa-solid fa-rotate-right"></i> Rotate All 90°</button>` : ''}
-              <button type="button" onclick="document.getElementById('studio-file-input').click()" class="text-xs px-2.5 py-1 rounded bg-indigo-600 text-white font-bold transition">+ ${tool.uiType === TOOL_UI_TYPES.PDF_PAGE_ORGANIZER ? 'Add File' : 'Replace File'}</button>
+              ${tool.uiType === TOOL_UI_TYPES.PDF_PAGE_ORGANIZER ? `<button type="button" onclick="rotateAllPages(90)" class="btn-pill text-xs px-3.5 py-2"><i class="fa-solid fa-rotate-right"></i> Rotate All 90°</button>` : ''}
+              <button type="button" onclick="document.getElementById('studio-file-input').click()" class="btn-gradient text-xs px-4 py-2">+ ${tool.uiType === TOOL_UI_TYPES.PDF_PAGE_ORGANIZER ? 'Add File' : 'Replace File'}</button>
             </div>
           </div>
           ${renderToolSpecificWorkArea(tool)}
@@ -771,12 +832,12 @@ document.addEventListener('DOMContentLoaded', () => {
           <span id="processing-status-text" class="text-xs font-bold text-indigo-800">Processing file...</span>
         </div>
         ${isQuizCreator ? `
-        <div id="quiz-result-area" class="hidden p-6 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="flex justify-between items-center pb-3 border-b border-slate-200">
-            <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2"><i class="fa-solid fa-check-circle text-emerald-600"></i> Generated Quiz Questions</h3>
+        <div id="quiz-result-area" class="studio-workspace hidden p-6 space-y-4">
+          <div class="flex justify-between items-center pb-3 border-b border-[var(--glass-border)]">
+            <h3 class="font-extrabold text-sm text-[var(--text-main)] flex items-center gap-2"><i class="fa-solid fa-check-circle text-[var(--c-secure)]"></i> Generated Quiz Questions</h3>
             <div class="flex gap-2">
-              <button onclick="exportQuiz('json')" class="text-xs px-3 py-1 rounded bg-slate-100 font-bold hover:bg-slate-200 transition text-slate-700"><i class="fa-solid fa-file-code"></i> Export JSON</button>
-              <button onclick="exportQuiz('txt')" class="text-xs px-3 py-1 rounded bg-indigo-600 text-white font-bold transition hover:bg-indigo-500"><i class="fa-solid fa-file-lines"></i> Export TXT</button>
+              <button onclick="exportQuiz('json')" class="btn-pill text-xs px-3.5 py-2"><i class="fa-solid fa-file-code"></i> Export JSON</button>
+              <button onclick="exportQuiz('txt')" class="btn-gradient text-xs px-3.5 py-2"><i class="fa-solid fa-file-lines"></i> Export TXT</button>
             </div>
           </div>
           <div id="quiz-questions-container" class="space-y-4 max-h-[600px] overflow-y-auto pr-2"></div>
@@ -784,35 +845,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     container.innerHTML = `
-      <div class="max-w-7xl mx-auto px-4 py-8 space-y-8 animate-fade-in">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl border border-slate-200 shadow-sm gap-4">
+      <div class="max-w-7xl mx-auto px-4 py-8 space-y-8 animate-fade-in" data-category="${tool.category}">
+        <div class="studio-header p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div class="flex items-center gap-4">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-r ${tool.color} text-white flex items-center justify-center text-2xl shadow-md"><i class="fa-solid ${tool.icon}"></i></div>
+            <div class="studio-mark w-12 h-12 rounded-2xl flex items-center justify-center text-2xl flex-shrink-0"><i class="fa-solid ${tool.icon}"></i></div>
             <div>
-              <div class="flex items-center gap-2">
-                <h2 class="text-2xl font-extrabold text-slate-900">${tool.name}</h2>
-                ${tool.badge ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">${tool.badge}</span>` : ''}
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-2xl font-extrabold text-[var(--text-main)]">${tool.name}</h2>
+                ${tool.badge ? `<span class="studio-badge text-xs font-bold px-2.5 py-0.5 rounded-full">${tool.badge}</span>` : ''}
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">${tool.description}</p>
+              <p class="text-xs text-[var(--text-muted)] mt-0.5">${tool.description}</p>
             </div>
           </div>
-          <a href="#" class="px-4 py-2 bg-slate-100 text-slate-700 hover:text-indigo-600 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"><i class="fa-solid fa-arrow-left"></i> Back to All Tools</a>
+          <a href="#" class="btn-pill flex-shrink-0"><i class="fa-solid fa-arrow-left"></i> Back to All Tools</a>
         </div>
         <div class="grid grid-cols-1 ${isCropper ? '' : 'lg:grid-cols-12'} gap-8">
           <div class="${isCropper ? '' : 'lg:col-span-8'} flex flex-col space-y-4">${studioBodyLeft}</div>
-          <aside class="${isCropper ? 'hidden' : 'lg:col-span-4'} p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6 flex flex-col justify-between">
+          <aside class="${isCropper ? 'hidden' : 'lg:col-span-4'} studio-workspace p-6 space-y-6 flex flex-col justify-between">
             <div>
-              <div class="flex justify-between items-center border-b border-slate-100 pb-2 mb-4">
-                <h4 class="font-extrabold text-sm text-indigo-600 uppercase tracking-wider flex items-center gap-2"><i class="fa-solid fa-sliders"></i> ${isTextInputTool ? 'Configuration' : 'Tool Parameters'}</h4>
-                <button type="button" onclick="resetStudioControlsDefaults()" class="text-[11px] text-slate-400 hover:text-indigo-600 underline">Reset Defaults</button>
+              <div class="flex justify-between items-center border-b border-[var(--glass-border)] pb-2 mb-4">
+                <h4 class="font-extrabold text-sm text-[var(--cat)] uppercase tracking-wider flex items-center gap-2"><i class="fa-solid fa-sliders"></i> ${isTextInputTool ? 'Configuration' : 'Tool Parameters'}</h4>
+                <button type="button" onclick="resetStudioControlsDefaults()" class="text-[11px] text-[var(--text-soft)] hover:text-[var(--text-main)] underline">Reset Defaults</button>
               </div>
               <div id="studio-controls-container" class="space-y-4"></div>
             </div>
-            <div class="pt-4 border-t border-slate-200 space-y-3">
-              <button id="studio-btn-process" class="w-full btn-gradient py-3.5 text-sm rounded-xl font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20">
+            <div class="pt-4 border-t border-[var(--glass-border)] space-y-3">
+              <button id="studio-btn-process" class="w-full btn-gradient py-3.5 text-sm font-extrabold flex items-center justify-center gap-2">
                 <i class="fa-solid fa-wand-magic-sparkles"></i> ${getProcessButtonText(tool)}
               </button>
-              <button id="studio-btn-download" class="hidden w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3.5 text-sm rounded-xl font-extrabold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30">
+              <button id="studio-btn-download" class="hidden w-full btn-pill py-3.5 text-sm">
                 <i class="fa-solid fa-download"></i> Download Export
               </button>
             </div>

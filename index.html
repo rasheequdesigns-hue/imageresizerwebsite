@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>StudioSuite 50 — Free In-Browser PDF &amp; Design Tools Suite</title>
     <meta name="description" content="StudioSuite 50 — 60+ free in-browser PDF, image, design, prepress, typography, OCR and developer tools. 100% private, no login required, files never leave your device.">
-    <meta name="theme-color" content="#7c5cff">
+    <meta name="theme-color" content="#f6f7fb">
 
     <!-- Theme bootstrap (prevents flash of wrong theme) -->
     <script>
@@ -38,7 +38,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 </head>
-<body class="bg-[var(--bg-secondary)] text-[var(--text-main)] pb-24 sm:pb-24">
+<body class="bg-[var(--bg-secondary)] text-[var(--text-main)] pb-28 md:pb-12">
 
     <a href="#tools-section" class="skip-link">Skip to tools</a>
 
@@ -48,12 +48,12 @@
 
             <!-- Logo -->
             <a href="#" id="brand-logo" class="flex items-center gap-2 group flex-shrink-0 no-underline" aria-label="StudioSuite 50 home">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white font-bold text-base shadow-md group-hover:scale-105 transition-transform">
+                <div class="brand-mark w-9 h-9 flex items-center justify-center text-base group-hover:scale-105 transition-transform">
                     <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="brand-logo text-lg font-black tracking-tight">StudioSuite</span>
-                    <span id="brand-tool-count" class="brand-badge text-[9px] px-2 py-0.5 rounded-full font-extrabold uppercase tracking-wider hidden sm:inline">60 FREE</span>
+                    <span id="brand-tool-count" class="brand-badge text-[9px] px-2 py-0.5 rounded-full font-extrabold tracking-wider hidden sm:inline">60</span>
                 </div>
             </a>
 
@@ -65,24 +65,21 @@
 
             <!-- Right: theme + Documents + mobile search toggle -->
             <div class="flex items-center gap-2 flex-shrink-0">
-                <button type="button" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark mode" class="p-2 rounded-xl hover:bg-slate-100/70 text-slate-600 transition min-h-[40px] min-w-[40px]">
+                <button type="button" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark mode" class="p-2 rounded-full glass-card !rounded-full text-[var(--text-muted)] transition min-h-[40px] min-w-[40px] flex items-center justify-center hover:text-[var(--text-main)]">
                     <i class="fa-solid fa-moon text-sm" id="theme-toggle-icon" aria-hidden="true"></i>
                 </button>
-                <a href="#documents" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition whitespace-nowrap">
+                <a href="#documents" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full glass-card !rounded-full text-[var(--text-main)] text-xs font-extrabold transition whitespace-nowrap">
                     <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
                     <span>Documents</span>
                 </a>
-                <span class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
-                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i> 100% Free &bull; No Sign-Up
-                </span>
-                <button type="button" id="mobile-nav-toggle" onclick="toggleMobileSearch()" aria-label="Search tools" class="sm:hidden p-2 rounded-xl hover:bg-slate-100/70 text-slate-600 transition min-h-[40px] min-w-[40px]">
+                <button type="button" id="mobile-nav-toggle" onclick="toggleMobileSearch()" aria-label="Search tools" class="sm:hidden p-2 rounded-full glass-card !rounded-full text-[var(--text-muted)] transition min-h-[40px] min-w-[40px] flex items-center justify-center">
                     <i class="fa-solid fa-magnifying-glass text-sm" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
 
         <!-- Mobile search -->
-        <div id="mobile-search-bar" class="hidden sm:hidden border-t border-slate-200/70 px-3 py-2">
+        <div id="mobile-search-bar" class="hidden sm:hidden border-t border-[var(--glass-border)] px-3 py-2">
             <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
                 <input type="text" data-search-placeholder placeholder="Search 60+ free tools..." aria-label="Search tools" class="custom-input w-full pl-8 pr-3 py-1.5 text-xs rounded-xl"
@@ -96,30 +93,69 @@
         <main class="max-w-7xl mx-auto px-4 py-8 sm:py-10 flex-1 w-full space-y-8">
 
             <!-- Hero Banner -->
-            <section class="text-center space-y-4 max-w-4xl mx-auto pt-2 sm:pt-4">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-card !rounded-full text-emerald-700 text-xs font-bold">
-                    <i class="fa-solid fa-shield-halved text-emerald-600" aria-hidden="true"></i> 100% Free &bull; In-Browser &bull; Private &amp; Secure
+            <section class="hero max-w-5xl mx-auto pt-2 sm:pt-6 pb-2">
+                <div class="hero-mesh" aria-hidden="true"></div>
+                <i class="fa-solid fa-star hero-sparkle text-base" style="top:14%; left:7%;" aria-hidden="true"></i>
+                <i class="fa-solid fa-star hero-sparkle s2 text-xs" style="top:30%; right:9%;" aria-hidden="true"></i>
+                <i class="fa-solid fa-star hero-sparkle s3 text-[11px]" style="bottom:12%; left:20%;" aria-hidden="true"></i>
+
+                <div class="hero-inner text-center space-y-5">
+                    <div class="flex justify-center">
+                        <span class="hero-eyebrow"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> 100% In-Browser &bull; Private &amp; Secure</span>
+                    </div>
+
+                    <h1 class="hero-title text-4xl sm:text-5xl lg:text-[3.6rem]">
+                        <span data-tool-count>60</span>+ Free PDF &amp; Design Tools,
+                        <br class="hidden sm:inline">
+                        <span class="hero-highlight">Directly In Your Browser</span>
+                    </h1>
+
+                    <p class="text-sm sm:text-base text-[var(--text-muted)] leading-relaxed max-w-2xl mx-auto">
+                        Everything is open and free for everyone — no account, no subscription, no limits. Your files are processed locally and never leave your device.
+                    </p>
+
+                    <!-- Hero search -->
+                    <div class="relative max-w-xl mx-auto">
+                        <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-soft)] text-sm pointer-events-none" aria-hidden="true"></i>
+                        <input type="text" data-search-placeholder placeholder="Search 60+ free tools..." aria-label="Search tools" class="custom-input w-full pl-11 pr-4 py-3.5 text-sm !rounded-full"
+                            oninput="const s=document.getElementById('tool-search'); if(s){s.value=this.value; s.dispatchEvent(new Event('input'));}">
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+                        <a href="#tools-section" onclick="document.getElementById('tools-section')?.scrollIntoView({behavior:'smooth'}); return false;" class="btn-gradient px-6 py-3 text-sm inline-flex items-center gap-2">
+                            <i class="fa-solid fa-border-all" aria-hidden="true"></i> Browse All Tools
+                        </a>
+                    </div>
+
+                    <div class="flex justify-center pt-1">
+                        <div class="stats-strip">
+                            <span class="stat"><i class="fa-solid fa-toolbox" aria-hidden="true"></i><b data-tool-count>60</b> Tools</span>
+                            <span class="stat"><i class="fa-solid fa-lock" aria-hidden="true"></i><b>100%</b> Private</span>
+                            <span class="stat"><i class="fa-solid fa-infinity" aria-hidden="true"></i><b>0</b> Cost</span>
+                        </div>
+                    </div>
                 </div>
-                <h1 class="text-3xl sm:text-5xl lg:text-[3.4rem] font-black tracking-tight text-slate-900 leading-[1.12]">
-                    <span data-tool-count>60</span>+ Free PDF &amp; Design Tools,
-                    <br class="hidden sm:inline">
-                    <span class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">Directly In Your Browser</span>
-                </h1>
-                <p class="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
-                    Everything is open and free for everyone — no account, no subscription, no limits. Your files are processed locally and never leave your device.
-                </p>
-                <div class="pt-1">
-                    <a href="#tools-section" onclick="document.getElementById('tools-section')?.scrollIntoView({behavior:'smooth'}); return false;" class="btn-gradient px-6 py-3 text-sm font-extrabold rounded-2xl inline-flex items-center gap-2">
-                        <i class="fa-solid fa-border-all" aria-hidden="true"></i> Browse All Tools
-                    </a>
+            </section>
+
+            <!-- Popular Tools -->
+            <section id="popular-section" class="space-y-4">
+                <div>
+                    <p class="section-label mb-1">Most used right now</p>
+                    <h2 class="section-title text-xl">Popular Tools</h2>
+                </div>
+                <div class="popular-row" id="popular-row">
+                    <!-- Rendered by app.js -->
                 </div>
             </section>
 
             <!-- Category tabs + tool grid -->
             <section id="tools-section" class="space-y-5 scroll-mt-20">
-                <div class="flex items-center justify-between gap-3 flex-wrap">
-                    <h2 class="text-lg font-extrabold text-slate-900">All Tools</h2>
-                    <button type="button" id="reset-filters-btn" onclick="clearToolFilters(); showToast('Filters reset.', 'info');" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl glass-card !rounded-xl text-xs font-bold text-slate-600 hover:text-indigo-600 transition">
+                <div class="flex items-end justify-between gap-3 flex-wrap">
+                    <div>
+                        <p class="section-label mb-1">Browse the library</p>
+                        <h2 class="section-title text-2xl">All Tools</h2>
+                    </div>
+                    <button type="button" id="reset-filters-btn" onclick="clearToolFilters(); showToast('Filters reset.', 'info');" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-full glass-card !rounded-full text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] transition">
                         <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset filters
                     </button>
                 </div>
@@ -145,7 +181,7 @@
                 </div>
 
                 <!-- Tool Grid -->
-                <div id="tool-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+                <div id="tool-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
                     <!-- Rendered by app.js -->
                 </div>
             </section>
@@ -166,41 +202,41 @@
     <div id="quiz-dashboard-view" class="hidden"></div>
 
     <!-- Footer -->
-    <footer class="border-t border-[var(--glass-border)] py-10 mt-auto text-slate-600 text-xs">
+    <footer class="border-t border-[var(--glass-border)] py-10 mt-auto text-[var(--text-muted)] text-xs">
         <div class="max-w-7xl mx-auto px-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             <div class="space-y-3 lg:col-span-1">
                 <div class="flex items-center gap-2">
-                    <div class="w-7 h-7 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white text-xs">
+                    <div class="brand-mark w-7 h-7 flex items-center justify-center text-xs">
                         <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
                     </div>
-                    <h3 class="font-extrabold text-sm text-slate-900">StudioSuite 50</h3>
+                    <h3 class="font-extrabold text-sm text-[var(--text-main)]">StudioSuite 50</h3>
                 </div>
-                <p class="text-slate-500 leading-relaxed">Free, open-access PDF, image, design, prepress, typography, OCR, and developer tools running directly in your browser.</p>
+                <p class="text-[var(--text-soft)] leading-relaxed">Free, open-access PDF, image, design, prepress, typography, OCR, and developer tools running directly in your browser.</p>
             </div>
             <div class="space-y-3">
-                <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">Product</h4>
+                <h4 class="font-extrabold text-xs text-[var(--text-main)] uppercase tracking-wider">Product</h4>
                 <ul class="space-y-2">
-                    <li><a href="#tools-section" class="hover:text-indigo-600 transition">All Tools</a></li>
-                    <li><a href="#documents" class="hover:text-indigo-600 transition">My Documents</a></li>
-                    <li><a href="#" onclick="openDocumentScanner(); return false;" class="hover:text-indigo-600 transition">Document Scanner</a></li>
+                    <li><a href="#tools-section" class="hover:text-[var(--text-main)] transition">All Tools</a></li>
+                    <li><a href="#documents" class="hover:text-[var(--text-main)] transition">My Documents</a></li>
+                    <li><a href="#" onclick="openDocumentScanner(); return false;" class="hover:text-[var(--text-main)] transition">Document Scanner</a></li>
                 </ul>
             </div>
             <div class="space-y-3">
-                <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">Company</h4>
+                <h4 class="font-extrabold text-xs text-[var(--text-main)] uppercase tracking-wider">Company</h4>
                 <ul class="space-y-2">
-                    <li><a href="#about" class="hover:text-indigo-600 transition">About</a></li>
-                    <li><a href="#privacy" class="hover:text-indigo-600 transition">Privacy Policy</a></li>
+                    <li><a href="#about" class="hover:text-[var(--text-main)] transition">About</a></li>
+                    <li><a href="#privacy" class="hover:text-[var(--text-main)] transition">Privacy Policy</a></li>
                 </ul>
             </div>
             <div class="space-y-3">
-                <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">Privacy Guarantee</h4>
-                <p class="text-slate-500 leading-relaxed">100% in-browser engine. Files are processed locally in your browser memory and never leave your device.</p>
-                <div class="flex items-center gap-2 text-emerald-600 font-bold">
+                <h4 class="font-extrabold text-xs text-[var(--text-main)] uppercase tracking-wider">Privacy Guarantee</h4>
+                <p class="text-[var(--text-soft)] leading-relaxed">100% in-browser engine. Files are processed locally in your browser memory and never leave your device.</p>
+                <div class="flex items-center gap-2 text-[var(--c-secure)] font-bold">
                     <i class="fa-solid fa-shield-halved text-base" aria-hidden="true"></i> Privacy Shield Verified
                 </div>
             </div>
         </div>
-        <div class="max-w-7xl mx-auto px-4 pt-6 mt-6 border-t border-[var(--glass-border)] flex flex-col sm:flex-row justify-between items-center gap-3 text-slate-400 text-[11px]">
+        <div class="max-w-7xl mx-auto px-4 pt-6 mt-6 border-t border-[var(--glass-border)] flex flex-col sm:flex-row justify-between items-center gap-3 text-[var(--text-soft)] text-[11px]">
             <p>&copy; 2026 StudioSuite 50. Free for Everyone.</p>
             <p>100% Client-Side Browser Engine</p>
         </div>

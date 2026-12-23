@@ -1,5 +1,5 @@
 /**
- * StudioSuite 50 — Smart Camera Document Scanner & Manual Crop/Filter Editor
+ * StudioSuite 50 — Smart Camera Document Scanner
  * 100% client-side, zero paid APIs, no login.
  *
  * Features
@@ -8,11 +8,13 @@
  *  - Robust permission/error handling (friendly messages, Retry, front/back switch, non-HTTPS notice)
  *  - Capture button disabled until a live stream is actually running
  *  - Tap-to-focus (best effort) and flash/torch toggle (when supported)
- *  - Frame-stability based auto-capture (3..2..1 countdown + haptics) — never auto-crops
- *  - Manual rectangular crop: drag edges/corners, move the box, grid guides, confirm & apply
- *  - Filters: Original, Magic Color, Grayscale, B&W (Document) with live preview
- *  - Rotate 90°, retake, add page, reorder / delete pages (multi-page session)
- *  - Export multi-page PDF (jsPDF) or JPG, download, and save into the Documents workspace
+ *  - Frame-stability based auto-capture (3..2..1 countdown + haptics)
+ *  - Auto edge detection + perspective correction (deskew) using OpenCV.js (loaded on demand)
+ *  - The page is saved EXACTLY as captured after crop/deskew — no filters, no colour changes
+ *  - Optional manual rectangular crop (draggable edges/corners) as a fallback
+ *  - Multi-page session with reorder / delete, custom file name (name-1, name-2, …)
+ *  - Image-only export: JPG (default) / PNG / WebP — separate files or a ZIP archive
+ *  - Download and "Save to Documents" (IndexedDB) — no PDF is ever produced
  */
 (function () {
   'use strict';
@@ -20,18 +22,64 @@
   const AUTO_CAPTURE_DELAY = 3000;   // ms of frame stability before auto-capture (3-2-1)
   const STABLE_FRAME_DIFF = 4.0;     // avg per-channel luma delta below which the frame is "stable"
   const DETECT_INTERVAL = 70;        // ms throttle between overlay / stability passes
-  const DEFAULT_FILTER = 'magic';    // scanner-friendly default
+  const OPENCV_URL = 'https://docs.opencv.org/4.10.0/opencv.js';
+  const QUAD_INSET = 0.008;          // pull the detected quad in slightly (avoid background bleed)
 
-  const FILTERS = [
-    { id: 'original', label: 'Original', icon: 'fa-image' },
-    { id: 'magic', label: 'Magic Color', icon: 'fa-wand-magic-sparkles' },
-    { id: 'grayscale', label: 'Grayscale', icon: 'fa-circle-half-stroke' },
-    { id: 'bw', label: 'B&W', icon: 'fa-barcode' }
-  ];
+  const FORMATS = {
+    jpg:  { mime: 'image/jpeg', ext: 'jpg',  quality: 0.92 },
+    png:  { mime: 'image/png',  ext: 'png',  quality: undefined },
+    webp: { mime: 'image/webp', ext: 'webp', quality: 0.92 }
+  };
 
-  // ── Manual crop helpers ─────────────────────────────────────────────────────
+  // ── Small helpers ───────────────────────────────────────────────────────────
 
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function defaultScanFilename() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `Scan_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+  }
+
+  // Removes characters that are illegal in file names and trims the result.
+  function sanitizeName(name) {
+    return String(name || '')
+      .trim()
+      .replace(/[\\/:*?"<>|]+/g, '-')
+      .replace(/\s+/g, ' ')
+      .replace(/^\.+/, '')
+      .replace(/[.\s]+$/, '')
+      .slice(0, 80);
+  }
+
+  function stripExt(name) {
+    return String(name || '').replace(/\.(jpe?g|png|webp|pdf)$/i, '');
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const [head, body] = dataUrl.split(',');
+    const mime = (head.match(/data:([^;]+)/) || [, 'application/octet-stream'])[1];
+    const bin = atob(body);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  function loadImageToCanvas(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        c.getContext('2d').drawImage(img, 0, 0);
+        resolve(c);
+      };
+      img.onerror = () => reject(new Error('Could not read the captured image.'));
+      img.src = dataUrl;
+    });
+  }
 
   // Crops a normalized rectangle (0..1) out of a source canvas at native resolution.
   function cropCanvasRect(sourceCanvas, rect) {
@@ -50,7 +98,6 @@
   }
 
   // Applies a normalized drag delta to a crop rectangle and keeps it valid.
-  // mode: 'move' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'se' | 'sw'
   function resizeCropRect(start, mode, dx, dy) {
     const MIN = 0.06;
     if (mode === 'move') {
@@ -69,106 +116,205 @@
     return { x: l, y: t, w: r - l, h: b - t };
   }
 
-  // ── Image Enhancement Filters ───────────────────────────────────────────────
+  // Sorts four arbitrary points into [top-left, top-right, bottom-right, bottom-left].
+  function orderQuad(pts) {
+    const sum = pts.map(p => p.x + p.y);
+    const diff = pts.map(p => p.x - p.y);
+    const at = (arr, fn) => arr.indexOf(fn === 'min' ? Math.min(...arr) : Math.max(...arr));
+    return [
+      pts[at(sum, 'min')],   // top-left
+      pts[at(diff, 'max')],  // top-right
+      pts[at(sum, 'max')],   // bottom-right
+      pts[at(diff, 'min')]   // bottom-left
+    ];
+  }
 
-  function applyDocumentFilter(canvas, filterName) {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (filterName === 'original') return canvas;
+  // Normalized bounding box of a quad — used as the manual-crop starting rect / fallback.
+  function bboxOfQuad(quad) {
+    if (!quad || quad.length !== 4) return { x: 0, y: 0, w: 1, h: 1 };
+    const xs = quad.map(p => p.x), ys = quad.map(p => p.y);
+    const x = clamp01(Math.min(...xs)), y = clamp01(Math.min(...ys));
+    return {
+      x,
+      y,
+      w: clamp01(Math.max(...xs)) - x,
+      h: clamp01(Math.max(...ys)) - y
+    };
+  }
 
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const d = imgData.data;
-    const len = d.length;
+  // ── OpenCV.js loader (lazy, single-flight) ──────────────────────────────────
 
-    if (filterName === 'magic') {
-      // Magic Color: clean white background + boosted contrast/saturation for ink & stamps
-      let sum = 0, cnt = 0;
-      for (let i = 0; i < len; i += 16) {
-        sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        cnt++;
-      }
-      const avg = cnt ? sum / cnt : 140;
-      const whitePoint = Math.min(240, avg + 32);
-      for (let i = 0; i < len; i += 4) {
-        const r = d[i], g = d[i + 1], b = d[i + 2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const sat = Math.max(r, g, b) - Math.min(r, g, b);
-        if (lum > whitePoint && sat < 35) {
-          d[i] = 255; d[i + 1] = 255; d[i + 2] = 255;
-        } else {
-          const f = 1.38;
-          d[i]     = Math.max(0, Math.min(255, (r - 118) * f + 128));
-          d[i + 1] = Math.max(0, Math.min(255, (g - 118) * f + 128));
-          d[i + 2] = Math.max(0, Math.min(255, (b - 118) * f + 128));
+  let _cvPromise = null;
+  function ensureCv() {
+    if (window.__cvReady && window.cv) return Promise.resolve(window.cv);
+    if (_cvPromise) return _cvPromise;
+
+    _cvPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = OPENCV_URL;
+      script.async = true;
+      script.onerror = () => reject(new Error('OpenCV.js failed to load'));
+
+      script.onload = () => {
+        const started = Date.now();
+        const tick = () => {
+          const c = window.cv;
+          if (c && typeof c.imread === 'function' && typeof c.findContours === 'function') {
+            window.__cvReady = true;
+            resolve(c);
+            return;
+          }
+          if (Date.now() - started > 45000) { reject(new Error('OpenCV.js timed out')); return; }
+          setTimeout(tick, 60);
+        };
+        tick();
+      };
+
+      document.head.appendChild(script);
+    });
+
+    return _cvPromise;
+  }
+
+  // ── Document detection + perspective correction ─────────────────────────────
+
+  // Iterates the external contours of a binary Mat and returns the largest convex 4-gon.
+  function findLargestQuad(cv, bin, w, h) {
+    const contours = new cv.MatVector();
+    const hierarchy = new cv.Mat();
+    let best = null, bestArea = 0;
+    try {
+      cv.findContours(bin, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+      const imgArea = w * h;
+      for (let i = 0; i < contours.size(); i++) {
+        const c = contours.get(i);
+        const area = cv.contourArea(c);
+        if (area > imgArea * 0.12 && area > bestArea) {
+          const peri = cv.arcLength(c, true);
+          const approx = new cv.Mat();
+          cv.approxPolyDP(c, approx, 0.02 * peri, true);
+          if (approx.rows === 4 && cv.isContourConvex(approx)) {
+            if (best) best.delete();
+            best = approx;
+            bestArea = area;
+          } else {
+            approx.delete();
+          }
         }
+        c.delete();
       }
-    } else if (filterName === 'grayscale') {
-      for (let i = 0; i < len; i += 4) {
-        const v = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) | 0;
-        d[i] = v; d[i + 1] = v; d[i + 2] = v;
-      }
-    } else if (filterName === 'bw') {
-      // Crisp Black & White Document (adaptive local-mean threshold via block map)
-      const w = canvas.width, h = canvas.height;
-      const block = 24;
-      const bw = Math.ceil(w / block);
-      const bh = Math.ceil(h / block);
-      const blockMean = new Float32Array(bw * bh);
-      const blockCnt = new Uint32Array(bw * bh);
+    } catch (_) { /* ignore — handled by caller */ }
+    contours.delete();
+    hierarchy.delete();
+    return best;
+  }
 
-      for (let y = 0; y < h; y += 2) {
-        const by = (y / block) | 0;
-        for (let x = 0; x < w; x += 2) {
-          const i = (y * w + x) * 4;
-          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          const bi = by * bw + ((x / block) | 0);
-          blockMean[bi] += lum;
-          blockCnt[bi]++;
-        }
-      }
-      for (let i = 0; i < blockMean.length; i++) {
-        blockMean[i] = blockCnt[i] ? blockMean[i] / blockCnt[i] : 140;
-      }
-
-      for (let y = 0; y < h; y++) {
-        const by = (y / block) | 0;
-        for (let x = 0; x < w; x++) {
-          const i = (y * w + x) * 4;
-          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          const mean = blockMean[by * bw + ((x / block) | 0)];
-          const v = lum > mean - 12 ? 255 : 12;
-          d[i] = v; d[i + 1] = v; d[i + 2] = v;
-        }
-      }
+  // Reads 4 corner points out of an approxPolyDP Mat, normalized to 0..1.
+  function quadMatToNormalized(cv, mat, w, h) {
+    const pts = [];
+    for (let i = 0; i < 4; i++) {
+      pts.push({ x: mat.data32S[i * 2] / w, y: mat.data32S[i * 2 + 1] / h });
     }
-
-    ctx.putImageData(imgData, 0, 0);
-    return canvas;
+    return orderQuad(pts);
   }
 
-  function rotateCanvas90(source) {
-    const c = document.createElement('canvas');
-    c.width = source.height;
-    c.height = source.width;
-    const ctx = c.getContext('2d');
-    ctx.translate(c.width / 2, c.height / 2);
-    ctx.rotate(Math.PI / 2);
-    ctx.drawImage(source, -source.width / 2, -source.height / 2);
-    return c;
+  /**
+   * Detects the document outline on a canvas and returns 4 normalized corners
+   * ([tl, tr, br, bl]) or null when nothing convincing is found.
+   */
+  function detectDocumentQuad(cv, canvas) {
+    const MAXW = 640;
+    const scale = Math.min(1, MAXW / Math.max(canvas.width, canvas.height));
+    const w = Math.max(1, Math.round(canvas.width * scale));
+    const h = Math.max(1, Math.round(canvas.height * scale));
+
+    const small = document.createElement('canvas');
+    small.width = w;
+    small.height = h;
+    small.getContext('2d').drawImage(canvas, 0, 0, w, h);
+
+    let src, gray, blur, edges, otsu, kernel;
+    let quad = null;
+    try {
+      src = cv.imread(small);
+      gray = new cv.Mat();
+      blur = new cv.Mat();
+      edges = new cv.Mat();
+      otsu = new cv.Mat();
+      kernel = cv.Mat.ones(5, 5, cv.CV_8U);
+
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      cv.GaussianBlur(gray, blur, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
+
+      // Candidate A — Canny edges (closes small gaps with a dilate pass)
+      cv.Canny(blur, edges, 60, 180);
+      cv.dilate(edges, edges, kernel);
+      const qA = findLargestQuad(cv, edges, w, h);
+
+      // Candidate B — Otsu binarisation (bright page on a darker surface)
+      cv.threshold(blur, otsu, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+      const qB = findLargestQuad(cv, otsu, w, h);
+
+      const areaOf = (m) => {
+        if (!m) return 0;
+        let mn = Infinity, mx = -Infinity, mnY = Infinity, mxY = -Infinity;
+        for (let i = 0; i < 4; i++) {
+          mn = Math.min(mn, m.data32S[i * 2]);
+          mx = Math.max(mx, m.data32S[i * 2]);
+          mnY = Math.min(mnY, m.data32S[i * 2 + 1]);
+          mxY = Math.max(mxY, m.data32S[i * 2 + 1]);
+        }
+        return (mx - mn) * (mxY - mnY);
+      };
+
+      const chosen = areaOf(qB) > areaOf(qA) ? qB : qA;
+      const other = chosen === qB ? qA : qB;
+      if (chosen) quad = quadMatToNormalized(cv, chosen, w, h);
+      if (chosen) chosen.delete();
+      if (other) other.delete();
+    } catch (err) {
+      console.warn('[CameraScanner] detection failed:', err);
+      quad = null;
+    } finally {
+      [src, gray, blur, edges, otsu, kernel].forEach(m => { try { m && m.delete(); } catch (_) {} });
+    }
+    return quad;
   }
 
-  function defaultScanFilename() {
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    return `Scan_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
-  }
+  // Perspective-warp a quad (normalized) out of a canvas. Returns a new canvas.
+  function warpQuadToCanvas(cv, sourceCanvas, quad) {
+    const W = sourceCanvas.width, H = sourceCanvas.height;
+    const pts = quad.map(p => ({ x: clamp01(p.x) * W, y: clamp01(p.y) * H }));
+    const [tl, tr, br, bl] = pts;
 
-  function dataUrlToBlob(dataUrl) {
-    const [head, body] = dataUrl.split(',');
-    const mime = (head.match(/data:([^;]+)/) || [, 'application/octet-stream'])[1];
-    const bin = atob(body);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return new Blob([arr], { type: mime });
+    // Optional slight inward inset to avoid a thin background fringe.
+    const cx = (tl.x + tr.x + br.x + bl.x) / 4;
+    const cy = (tl.y + tr.y + br.y + bl.y) / 4;
+    const inset = (p) => ({
+      x: Math.round(p.x + (cx - p.x) * QUAD_INSET),
+      y: Math.round(p.y + (cy - p.y) * QUAD_INSET)
+    });
+    const [i0, i1, i2, i3] = [inset(tl), inset(tr), inset(br), inset(bl)];
+
+    const outW = Math.max(1, Math.round(Math.max(dist(i0, i1), dist(i3, i2))));
+    const outH = Math.max(1, Math.round(Math.max(dist(i0, i3), dist(i1, i2))));
+
+    const src = cv.imread(sourceCanvas);
+    const srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [i0.x, i0.y, i1.x, i1.y, i2.x, i2.y, i3.x, i3.y]);
+    const dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, outW, 0, outW, outH, 0, outH]);
+    const M = cv.getPerspectiveTransform(srcTri, dstTri);
+    const dst = new cv.Mat();
+
+    try {
+      cv.warpPerspective(src, dst, M, new cv.Size(outW, outH), cv.INTER_LINEAR, cv.BORDER_REPLICATE, new cv.Scalar());
+      const out = document.createElement('canvas');
+      out.width = outW;
+      out.height = outH;
+      cv.imshow(out, dst);
+      return out;
+    } finally {
+      src.delete(); srcTri.delete(); dstTri.delete(); M.delete(); dst.delete();
+    }
   }
 
   // ── Friendly camera-error classification ────────────────────────────────────
@@ -222,17 +368,22 @@
     _stableSince: null,
     _lastDetectTs: 0,
     _lastCountNum: 0,
-    _pages: [],                // [{ rawDataUrl, cropRect, filter, rotation, processedDataUrl }]
+    _pages: [],                // [{ rawDataUrl, autoQuad, autoDone, cropRect, _savedCrop, processedDataUrl }]
     _editingIdx: -1,
+    _subMode: 'preview',       // preview | crop
+    _fileName: '',
+    _format: 'jpg',
     _targetFolderId: null,
     _onSaved: null,
-    _saveFormat: 'pdf',
 
     open({ folderId = null, onSaved = null } = {}) {
       this._targetFolderId = folderId || null;
       this._onSaved = onSaved;
       this._pages = [];
       this._editingIdx = -1;
+      this._subMode = 'preview';
+      this._fileName = '';
+      this._format = 'jpg';
       this._prevFrame = null;
       this._stableSince = null;
       this._lastDetectTs = 0;
@@ -240,10 +391,12 @@
       this._torchOn = false;
       this._torchSupported = false;
       this._facingMode = 'environment';
-      this._saveFormat = 'pdf';
 
       this._mountOverlay();
       this._showCameraMode();
+
+      // Warm up the OpenCV engine so auto-detection is instant on first capture.
+      ensureCv().catch(() => { /* graceful fallback to manual crop */ });
     },
 
     close() {
@@ -322,6 +475,10 @@
       this._setStatus(msg, 'warn');
     },
 
+    _defaultName() {
+      return defaultScanFilename();
+    },
+
     // ── MODE 1: Live Camera Preview ───────────────────────────────────────────
 
     _showCameraMode() {
@@ -330,6 +487,7 @@
       this._stableSince = null;
       this._lastDetectTs = 0;
       this._lastCountNum = 0;
+      this._subMode = 'preview';
 
       this._overlay.innerHTML = `
         <!-- Top Controls -->
@@ -349,6 +507,15 @@
             <button type="button" id="sc-torch-btn" class="hidden w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition" title="Toggle flash" aria-label="Toggle flash">
               <i class="fa-solid fa-lightbulb text-base"></i>
             </button>
+          </div>
+        </div>
+
+        <!-- File name (set while scanning) -->
+        <div class="px-3 pt-2 pb-2 bg-slate-950 shrink-0">
+          <div class="flex items-center gap-2 max-w-md mx-auto">
+            <i class="fa-solid fa-pen text-cyan-400 text-xs" aria-hidden="true"></i>
+            <input type="text" id="sc-filename-input" value="${this._fileName}" placeholder="File name (optional) — e.g. biology-notes"
+              class="flex-1 min-w-0 bg-slate-900 border border-white/20 rounded-xl px-3 py-2.5 text-xs font-bold text-white outline-none focus:border-cyan-400 placeholder:text-slate-500">
           </div>
         </div>
 
@@ -433,6 +600,8 @@
 
       on('sc-close-btn', 'click', () => this.close());
 
+      on('sc-filename-input', 'input', (e) => { this._fileName = e.target.value; });
+
       on('sc-auto-toggle', 'click', () => {
         this._autoCapture = !this._autoCapture;
         this._stableSince = null;
@@ -451,7 +620,7 @@
       on('sc-import-btn-2', 'click', () => this._el('sc-import-input') && this._el('sc-import-input').click());
 
       on('sc-shutter-btn', 'click', () => this._captureFromVideo());
-      on('sc-done-btn', 'click', () => this._showCropAndFilterMode(this._pages.length - 1));
+      on('sc-done-btn', 'click', () => this._showResultMode(this._pages.length - 1, 'preview'));
 
       on('sc-import-input', 'change', (e) => {
         const files = Array.from(e.target.files || []);
@@ -759,20 +928,16 @@
       cap.height = video.videoHeight;
       cap.getContext('2d').drawImage(video, 0, 0, cap.width, cap.height);
 
-      const rawDataUrl = cap.toDataURL('image/jpeg', 0.94);
+      const rawDataUrl = cap.toDataURL('image/jpeg', 0.95);
 
       this._vibrate(40);
       this._stopStream();
       this._cameraState = 'idle';
-      // No auto crop selection — the whole frame is kept and the user crops manually.
-      this._pages.push({
-        rawDataUrl,
-        cropRect: { x: 0, y: 0, w: 1, h: 1 },
-        filter: DEFAULT_FILTER,
-        rotation: 0,
-        processedDataUrl: null
-      });
-      this._showCropAndFilterMode(this._pages.length - 1);
+
+      // The whole frame is kept; auto edge-detection + deskew runs next.
+      const page = { rawDataUrl, autoQuad: null, autoDone: false, cropRect: null, _savedCrop: null, processedDataUrl: null };
+      this._pages.push(page);
+      this._showResultMode(this._pages.length - 1, 'preview');
     },
 
     _handleImportedFiles(files) {
@@ -791,17 +956,18 @@
           const img = new Image();
           img.onload = () => {
             const tmp = document.createElement('canvas');
-            const maxDim = 2000;
+            const maxDim = 2200;
             const s = Math.min(1, maxDim / Math.max(img.width, img.height));
             tmp.width = Math.max(1, Math.round(img.width * s));
             tmp.height = Math.max(1, Math.round(img.height * s));
             tmp.getContext('2d').drawImage(img, 0, 0, tmp.width, tmp.height);
 
             this._pages.push({
-              rawDataUrl: tmp.toDataURL('image/jpeg', 0.94),
-              cropRect: { x: 0, y: 0, w: 1, h: 1 },
-              filter: DEFAULT_FILTER,
-              rotation: 0,
+              rawDataUrl: tmp.toDataURL('image/jpeg', 0.95),
+              autoQuad: null,
+              autoDone: false,
+              cropRect: null,
+              _savedCrop: null,
               processedDataUrl: null
             });
 
@@ -809,57 +975,100 @@
             if (pending === 0) {
               this._stopStream();
               this._cameraState = 'idle';
-              this._showCropAndFilterMode(firstNewIdx);
+              this._showResultMode(firstNewIdx, 'preview');
             }
           };
           img.onerror = () => {
             pending--;
-            if (pending === 0 && this._pages.length) this._showCropAndFilterMode(this._pages.length - 1);
+            if (pending === 0 && this._pages.length) this._showResultMode(this._pages.length - 1, 'preview');
           };
           img.src = e.target.result;
         };
         reader.onerror = () => {
           pending--;
-          if (pending === 0 && this._pages.length) this._showCropAndFilterMode(this._pages.length - 1);
+          if (pending === 0 && this._pages.length) this._showResultMode(this._pages.length - 1, 'preview');
         };
         reader.readAsDataURL(file);
       });
     },
 
-    // ── MODE 2: Manual Crop, Filters & Multi-Page ─────────────────────────────
+    // ── Image pipeline (auto-deskew → optional manual crop) ─────────────────────
 
-    _renderProcessedPage(pageObj) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const src = document.createElement('canvas');
-          src.width = img.width;
-          src.height = img.height;
-          src.getContext('2d').drawImage(img, 0, 0);
+    // Produces the final, filter-free canvas for a page:
+    //   manual crop  →  rectangular crop of the raw capture
+    //   auto quad    →  perspective-corrected (deskewed) page, edge to edge
+    //   otherwise    →  the raw capture untouched
+    async _renderProcessedCanvasObj(page) {
+      const src = await loadImageToCanvas(page.rawDataUrl);
+      let out = src;
 
-          const rect = pageObj.cropRect || { x: 0, y: 0, w: 1, h: 1 };
-          let out = cropCanvasRect(src, rect);
-          const turns = Math.round((((pageObj.rotation % 360) + 360) % 360) / 90);
-          for (let r = 0; r < turns; r++) out = rotateCanvas90(out);
-          applyDocumentFilter(out, pageObj.filter || DEFAULT_FILTER);
-          const dataUrl = out.toDataURL('image/jpeg', 0.92);
-          pageObj.processedDataUrl = dataUrl;
-          resolve(dataUrl);
-        };
-        img.onerror = () => resolve(pageObj.rawDataUrl);
-        img.src = pageObj.rawDataUrl;
-      });
+      if (page.cropRect) {
+        out = cropCanvasRect(src, page.cropRect);
+      } else if (page.autoQuad) {
+        try {
+          const cv = await ensureCv();
+          out = warpQuadToCanvas(cv, src, page.autoQuad);
+        } catch (_) {
+          // OpenCV unavailable — fall back to a tight rectangular crop of the detected area.
+          out = cropCanvasRect(src, bboxOfQuad(page.autoQuad));
+        }
+      }
+      return out;
     },
 
-    _showCropAndFilterMode(pageIdx, subMode = 'crop') {
+    // Renders the processed page and caches a small JPEG data URL (preview + thumbnails).
+    async _renderProcessedPage(page) {
+      const canvas = await this._renderProcessedCanvasObj(page);
+      page.processedDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      return page.processedDataUrl;
+    },
+
+    // Runs auto-detection once per page, then refreshes the visible preview.
+    async _autoDetectAndRefresh(page, pageIdx) {
+      if (!page.autoDone && !page.cropRect) {
+        try {
+          const cv = await ensureCv();
+          const srcCanvas = await loadImageToCanvas(page.rawDataUrl);
+          page.autoQuad = detectDocumentQuad(cv, srcCanvas);
+        } catch (err) {
+          page.autoQuad = null; // graceful: keep the raw capture, user can crop manually
+        }
+        page.autoDone = true;
+        page.processedDataUrl = null;
+        try { await this._renderProcessedPage(page); } catch (_) { /* noop */ }
+      }
+
+      // Only touch the DOM if the user is still on this page in preview mode.
+      if (!this._overlay || this._editingIdx !== pageIdx || this._subMode !== 'preview') return;
+      const img = this._el('ce-img');
+      if (img) img.src = page.processedDataUrl || page.rawDataUrl;
+      const sp = this._el('ce-processing-spinner');
+      if (sp) sp.classList.add('hidden');
+      this._refreshResultThumbs(pageIdx);
+    },
+
+    // ── MODE 2: Result (preview / manual crop) ────────────────────────────────
+
+    _showResultMode(pageIdx, subMode = 'preview') {
       if (!this._overlay || !this._pages[pageIdx]) {
         if (!this._pages.length) this._showCameraMode();
         return;
       }
       this._editingIdx = pageIdx;
+      this._subMode = subMode;
       const page = this._pages[pageIdx];
-      if (!page.cropRect) page.cropRect = { x: 0, y: 0, w: 1, h: 1 };
       const isCrop = subMode === 'crop';
+      const processing = !isCrop && !page.autoDone && !page.cropRect;
+
+      // Entering crop mode: seed the draft rect from the detected area (or the full frame).
+      if (isCrop && !page._cropActive) {
+        page._savedCrop = page.cropRect ? { ...page.cropRect } : null;
+        if (!page.cropRect) page.cropRect = page.autoQuad ? bboxOfQuad(page.autoQuad) : { x: 0, y: 0, w: 1, h: 1 };
+        page._cropActive = true;
+      }
+
+      const previewSrc = page.processedDataUrl || page.rawDataUrl;
+      const editorSrc = isCrop ? page.rawDataUrl : previewSrc;
 
       this._overlay.innerHTML = `
         <!-- Top Bar -->
@@ -868,13 +1077,9 @@
             <i class="fa-solid fa-camera-rotate"></i> Retake
           </button>
 
-          <div class="flex bg-slate-950 rounded-xl p-1 border border-white/10">
-            <button type="button" id="ce-tab-crop" class="min-h-[40px] px-3 rounded-lg text-xs font-extrabold transition ${isCrop ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}">
-              <i class="fa-solid fa-crop-simple mr-1"></i> Crop
-            </button>
-            <button type="button" id="ce-tab-filter" class="min-h-[40px] px-3 rounded-lg text-xs font-extrabold transition ${!isCrop ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}">
-              <i class="fa-solid fa-sliders mr-1"></i> Filter
-            </button>
+          <div class="text-center leading-tight">
+            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">${isCrop ? 'Manual crop' : 'Preview'}</p>
+            <p class="text-xs font-extrabold text-white">Page ${pageIdx + 1} of ${this._pages.length}</p>
           </div>
 
           <button type="button" id="ce-close-btn" class="w-11 h-11 rounded-full bg-white/10 hover:bg-red-500/80 flex items-center justify-center transition" aria-label="Close">
@@ -882,67 +1087,86 @@
           </button>
         </div>
 
-        <!-- Editor Area -->
+        <!-- Editor / Preview Area -->
         <div class="flex-1 min-h-0 relative bg-slate-950 flex items-center justify-center p-3 sm:p-5 overflow-hidden">
           <div id="ce-stage" class="relative inline-flex items-center justify-center max-w-full max-h-full">
-            <img id="ce-img" src="${isCrop ? page.rawDataUrl : (page.processedDataUrl || page.rawDataUrl)}" class="max-w-full max-h-[52vh] object-contain rounded-lg shadow-2xl block pointer-events-none select-none" alt="Scanned page">
+            <img id="ce-img" src="${editorSrc}" class="max-w-full max-h-[52vh] object-contain rounded-lg shadow-2xl block pointer-events-none select-none" alt="Scanned page">
             ${isCrop ? `<svg id="ce-crop-svg" class="absolute inset-0 w-full h-full overflow-visible touch-none"></svg>` : ''}
-            <div id="ce-processing-spinner" class="hidden absolute inset-0 bg-slate-950/60 flex items-center justify-center rounded-lg">
+            <div id="ce-processing-spinner" class="${processing ? '' : 'hidden'} absolute inset-0 bg-slate-950/70 flex flex-col items-center justify-center rounded-lg gap-2">
               <i class="fa-solid fa-circle-notch fa-spin text-2xl text-cyan-400"></i>
+              <span class="text-[11px] font-bold text-white">Straightening page…</span>
             </div>
           </div>
         </div>
 
-        <!-- Filters / Rotate Bar (filter mode) -->
-        ${!isCrop ? `
-          <div class="px-3 py-2.5 bg-slate-900/95 border-t border-white/10 flex flex-wrap items-center justify-center gap-2 shrink-0">
-            ${FILTERS.map(f => `
-              <button type="button" data-filter="${f.id}" class="ce-filter-btn min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${page.filter === f.id ? 'bg-indigo-600 text-white shadow' : 'bg-white/10 text-slate-300 hover:bg-white/20'}">
-                <i class="fa-solid ${f.icon}"></i> ${f.label}
-              </button>
-            `).join('')}
-            <button type="button" id="ce-rotate-btn" class="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white flex items-center gap-1.5 transition">
-              <i class="fa-solid fa-rotate-right"></i> Rotate 90°
-            </button>
-          </div>
-        ` : `
+        ${isCrop ? `
           <div class="px-3 py-2.5 bg-slate-900/95 border-t border-white/10 flex items-center justify-center gap-2 sm:gap-3 shrink-0 flex-wrap">
-            <span class="text-[11px] text-slate-300"><i class="fa-solid fa-hand-pointer text-cyan-400 mr-1"></i> Drag the handles to frame the area, then apply.</span>
+            <span class="text-[11px] text-slate-300"><i class="fa-solid fa-hand-pointer text-cyan-400 mr-1"></i> Drag the handles to frame the page, then apply.</span>
             <button type="button" id="ce-reset-crop-btn" class="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition">
               <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+            </button>
+            <button type="button" id="ce-cancel-crop-btn" class="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition">
+              <i class="fa-solid fa-xmark mr-1"></i> Cancel
             </button>
             <button type="button" id="ce-apply-crop-btn" class="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition">
               <i class="fa-solid fa-check mr-1"></i> Apply Crop
             </button>
           </div>
+        ` : `
+          <!-- Multi-page Thumbnail Strip (reorder / delete) -->
+          <div class="px-3 py-2 bg-slate-900 border-t border-white/10 flex items-center gap-2 overflow-x-auto shrink-0">
+            <button type="button" id="ce-add-page-btn" class="shrink-0 w-14 h-[68px] rounded-lg border-2 border-dashed border-white/25 hover:border-cyan-400 flex flex-col items-center justify-center text-slate-300 transition" title="Add page">
+              <i class="fa-solid fa-plus"></i>
+              <span class="text-[9px] font-bold mt-0.5">Page</span>
+            </button>
+            ${this._thumbsHtml(pageIdx)}
+          </div>
+
+          <!-- Save Bar -->
+          <div class="px-3 py-3 bg-slate-950 border-t border-white/10 flex flex-wrap items-center gap-2 justify-between shrink-0">
+            <div class="flex items-center gap-2 flex-1 min-w-[190px]">
+              <i class="fa-solid fa-pen text-cyan-400 text-xs shrink-0" aria-hidden="true"></i>
+              <input type="text" id="ce-filename-input" value="${this._fileName}" placeholder="${this._defaultName()}"
+                class="flex-1 min-w-0 bg-slate-900 border border-white/20 rounded-xl px-3 py-2.5 text-xs font-bold text-white outline-none focus:border-cyan-400 placeholder:text-slate-500">
+              <span id="ce-ext-label" class="text-[11px] font-bold text-slate-400 shrink-0">.${(FORMATS[this._format] || FORMATS.jpg).ext}</span>
+            </div>
+
+            <select id="ce-format-select" class="bg-slate-900 border border-white/20 rounded-xl px-2.5 py-2.5 text-xs font-bold text-white outline-none">
+              <option value="jpg" ${this._format === 'jpg' ? 'selected' : ''}>JPG</option>
+              <option value="png" ${this._format === 'png' ? 'selected' : ''}>PNG</option>
+              <option value="webp" ${this._format === 'webp' ? 'selected' : ''}>WebP</option>
+            </select>
+
+            <label id="ce-zip-wrap" class="${this._pages.length > 1 ? 'inline-flex' : 'hidden'} items-center gap-1.5 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-2 text-[11px] font-bold text-slate-200 cursor-pointer">
+              <input type="checkbox" id="ce-zip-chk" ${this._pages.length > 1 ? 'checked' : ''} class="accent-cyan-500 w-3.5 h-3.5">
+              ZIP
+            </label>
+
+            <button type="button" id="ce-open-crop-btn" class="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs flex items-center gap-1.5 transition" title="Adjust crop corners">
+              <i class="fa-solid fa-crop-simple"></i> Crop
+            </button>
+            <button type="button" id="ce-download-btn" class="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-download"></i> Download
+            </button>
+            <button type="button" id="ce-save-btn" class="min-h-[44px] px-5 rounded-xl btn-gradient text-xs font-extrabold flex items-center gap-1.5">
+              <i class="fa-solid fa-floppy-disk"></i> Save to Documents
+            </button>
+          </div>
         `}
-
-        <!-- Multi-page Thumbnail Strip (reorder / delete) -->
-        <div class="px-3 py-2 bg-slate-900 border-t border-white/10 flex items-center gap-2 overflow-x-auto shrink-0">
-          <button type="button" id="ce-add-page-btn" class="shrink-0 w-14 h-[68px] rounded-lg border-2 border-dashed border-white/25 hover:border-cyan-400 flex flex-col items-center justify-center text-slate-300 transition" title="Add page">
-            <i class="fa-solid fa-plus"></i>
-            <span class="text-[9px] font-bold mt-0.5">Page</span>
-          </button>
-          ${this._thumbsHtml(pageIdx)}
-        </div>
-
-        <!-- Save Bar -->
-        <div class="px-3 py-3 bg-slate-950 border-t border-white/10 flex flex-wrap items-center gap-2 justify-between shrink-0">
-          <input type="text" id="ce-filename-input" value="${defaultScanFilename()}" placeholder="Document name" class="flex-1 min-w-[150px] bg-slate-900 border border-white/20 rounded-xl px-3 py-2.5 text-xs font-bold text-white outline-none focus:border-cyan-400">
-          <select id="ce-format-select" class="bg-slate-900 border border-white/20 rounded-xl px-2.5 py-2.5 text-xs font-bold text-white outline-none">
-            <option value="pdf" ${this._saveFormat === 'pdf' ? 'selected' : ''}>PDF (${this._pages.length}p)</option>
-            <option value="image" ${this._saveFormat === 'image' ? 'selected' : ''}>JPG</option>
-          </select>
-          <button type="button" id="ce-download-btn" class="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-download"></i> Download
-          </button>
-          <button type="button" id="ce-save-btn" class="min-h-[44px] px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-lg transition">
-            <i class="fa-solid fa-floppy-disk"></i> Save to Documents
-          </button>
-        </div>
       `;
 
-      this._wireCropEvents(pageIdx, subMode);
+      this._wireResultEvents(pageIdx, subMode);
+
+      if (isCrop) {
+        const imgEl = this._el('ce-img');
+        if (imgEl) {
+          if (imgEl.complete) this._attachCropHandles(page);
+          else imgEl.onload = () => this._attachCropHandles(page);
+        }
+      } else {
+        // Kick off auto-detection + deskew (no-op once the page is already processed).
+        this._autoDetectAndRefresh(page, pageIdx);
+      }
     },
 
     _thumbsHtml(activeIdx) {
@@ -959,6 +1183,20 @@
           </div>
         </div>
       `).join('');
+    },
+
+    // Re-renders just the thumbnail strip (keeps the save-bar input untouched).
+    _refreshResultThumbs(activeIdx) {
+      const strip = this._overlay && this._overlay.querySelector('[data-page-idx]');
+      const host = strip ? strip.parentElement : null;
+      if (!host) return;
+      const addBtn = host.querySelector('#ce-add-page-btn');
+      host.innerHTML = '';
+      if (addBtn) host.appendChild(addBtn);
+      host.insertAdjacentHTML('beforeend', this._thumbsHtml(activeIdx));
+      this._wireThumbEvents(activeIdx, this._subMode);
+      const zipWrap = this._el('ce-zip-wrap');
+      if (zipWrap) zipWrap.classList.toggle('hidden', this._pages.length <= 1);
     },
 
     _refreshCameraThumbs() {
@@ -985,37 +1223,15 @@
         `).join('')}
       `;
       strip.querySelectorAll('[data-cam-page-idx]').forEach(el => {
-        el.onclick = () => this._showCropAndFilterMode(parseInt(el.dataset.camPageIdx, 10));
+        el.onclick = () => this._showResultMode(parseInt(el.dataset.camPageIdx, 10), 'preview');
       });
     },
 
-    _wireCropEvents(pageIdx, subMode) {
-      const isCrop = subMode === 'crop';
-      const page = this._pages[pageIdx];
-      const on = (id, evt, fn) => { const el = this._el(id); if (el) el.addEventListener(evt, fn); };
-
-      on('ce-close-btn', 'click', () => this.close());
-      on('ce-retake-btn', 'click', () => {
-        this._pages.splice(pageIdx, 1);
-        if (this._pages.length === 0) this._showCameraMode();
-        else this._showCropAndFilterMode(Math.max(0, pageIdx - 1), 'crop');
-      });
-      on('ce-tab-crop', 'click', () => this._showCropAndFilterMode(pageIdx, 'crop'));
-      on('ce-tab-filter', 'click', async () => {
-        await this._renderProcessedPage(page);
-        this._showCropAndFilterMode(pageIdx, 'filter');
-      });
-      on('ce-add-page-btn', 'click', () => this._showCameraMode());
-      on('ce-format-select', 'change', (e) => { this._saveFormat = e.target.value; });
-      on('ce-save-btn', 'click', () => this._saveScan('save'));
-      on('ce-download-btn', 'click', () => this._saveScan('download'));
-
-      // Thumbnail strip interactions
+    _wireThumbEvents(pageIdx, subMode) {
       this._overlay.querySelectorAll('[data-page-idx]').forEach(el => {
-        el.addEventListener('click', async (e) => {
+        el.addEventListener('click', (e) => {
           if (e.target.closest('button')) return;
-          const idx = parseInt(el.dataset.pageIdx, 10);
-          this._showCropAndFilterMode(idx, subMode);
+          this._showResultMode(parseInt(el.dataset.pageIdx, 10), subMode);
         });
       });
       this._overlay.querySelectorAll('[data-del-idx]').forEach(btn => {
@@ -1024,7 +1240,7 @@
           const delIdx = parseInt(btn.dataset.delIdx, 10);
           this._pages.splice(delIdx, 1);
           if (!this._pages.length) { this._showCameraMode(); return; }
-          this._showCropAndFilterMode(Math.max(0, Math.min(delIdx, this._pages.length - 1)), subMode);
+          this._showResultMode(Math.max(0, Math.min(delIdx, this._pages.length - 1)), subMode);
         });
       });
       this._overlay.querySelectorAll('[data-move-left]').forEach(btn => {
@@ -1033,7 +1249,7 @@
           const i = parseInt(btn.dataset.moveLeft, 10);
           if (i > 0) {
             [this._pages[i - 1], this._pages[i]] = [this._pages[i], this._pages[i - 1]];
-            this._showCropAndFilterMode(i - 1, subMode);
+            this._showResultMode(i - 1, subMode);
           }
         });
       });
@@ -1043,57 +1259,71 @@
           const i = parseInt(btn.dataset.moveRight, 10);
           if (i < this._pages.length - 1) {
             [this._pages[i + 1], this._pages[i]] = [this._pages[i], this._pages[i + 1]];
-            this._showCropAndFilterMode(i + 1, subMode);
+            this._showResultMode(i + 1, subMode);
           }
         });
       });
+    },
+
+    _wireResultEvents(pageIdx, subMode) {
+      const isCrop = subMode === 'crop';
+      const page = this._pages[pageIdx];
+      const on = (id, evt, fn) => { const el = this._el(id); if (el) el.addEventListener(evt, fn); };
+
+      on('ce-close-btn', 'click', () => {
+        if (page) { page._cropActive = false; page._savedCrop = null; }
+        this.close();
+      });
+
+      on('ce-retake-btn', 'click', () => {
+        this._pages.splice(pageIdx, 1);
+        if (this._pages.length === 0) this._showCameraMode();
+        else this._showResultMode(Math.max(0, pageIdx - 1), 'preview');
+      });
 
       if (isCrop) {
+        on('ce-cancel-crop-btn', 'click', async () => {
+          page.cropRect = page._savedCrop;
+          page._cropActive = false;
+          page.processedDataUrl = null;
+          await this._renderProcessedPage(page);
+          this._showResultMode(pageIdx, 'preview');
+        });
+        on('ce-reset-crop-btn', 'click', () => {
+          page.cropRect = page.autoQuad ? bboxOfQuad(page.autoQuad) : { x: 0, y: 0, w: 1, h: 1 };
+          this._showResultMode(pageIdx, 'crop');
+        });
         on('ce-apply-crop-btn', 'click', async () => {
           const sp = this._el('ce-processing-spinner');
           if (sp) sp.classList.remove('hidden');
+          page._cropActive = false;
+          page.processedDataUrl = null;
           await this._renderProcessedPage(page);
-          this._showCropAndFilterMode(pageIdx, 'filter');
+          this._showResultMode(pageIdx, 'preview');
           if (window.showToast) window.showToast('Crop applied.', 'success');
         });
-        on('ce-reset-crop-btn', 'click', () => {
-          page.cropRect = { x: 0, y: 0, w: 1, h: 1 };
-          this._showCropAndFilterMode(pageIdx, 'crop');
-        });
-        const imgEl = this._el('ce-img');
-        if (imgEl) {
-          if (imgEl.complete) this._attachCropHandles(page);
-          else imgEl.onload = () => this._attachCropHandles(page);
-        }
-      } else {
-        this._overlay.querySelectorAll('.ce-filter-btn').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            page.filter = btn.dataset.filter;
-            const sp = this._el('ce-processing-spinner');
-            if (sp) sp.classList.remove('hidden');
-            const outUrl = await this._renderProcessedPage(page);
-            const imgEl = this._el('ce-img');
-            if (imgEl) imgEl.src = outUrl;
-            if (sp) sp.classList.add('hidden');
-            this._overlay.querySelectorAll('.ce-filter-btn').forEach(b => {
-              const active = b.dataset.filter === page.filter;
-              b.className = `ce-filter-btn min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${active ? 'bg-indigo-600 text-white shadow' : 'bg-white/10 text-slate-300 hover:bg-white/20'}`;
-            });
-          });
-        });
-        on('ce-rotate-btn', 'click', async () => {
-          page.rotation = (page.rotation + 90) % 360;
-          const sp = this._el('ce-processing-spinner');
-          if (sp) sp.classList.remove('hidden');
-          const outUrl = await this._renderProcessedPage(page);
-          const imgEl = this._el('ce-img');
-          if (imgEl) imgEl.src = outUrl;
-          if (sp) sp.classList.add('hidden');
-        });
+        return;
       }
+
+      // preview mode
+      on('ce-add-page-btn', 'click', () => this._showCameraMode());
+      on('ce-format-select', 'change', (e) => {
+        this._format = e.target.value;
+        const ext = this._el('ce-ext-label');
+        if (ext) ext.textContent = '.' + (FORMATS[this._format] || FORMATS.jpg).ext;
+      });
+      on('ce-filename-input', 'input', (e) => { this._fileName = e.target.value; });
+      on('ce-save-btn', 'click', () => this._saveScan('save'));
+      on('ce-download-btn', 'click', () => this._saveScan('download'));
+
+      // Manual crop entry
+      const cropBtn = this._el('ce-open-crop-btn');
+      if (cropBtn) cropBtn.addEventListener('click', () => this._showResultMode(pageIdx, 'crop'));
+
+      this._wireThumbEvents(pageIdx, subMode);
     },
 
-    // Renders the manual crop box (grid + draggable edges/corners) over the image.
+    // Renders the manual crop box (grid + draggable edges/corners) over the raw image.
     _attachCropHandles(page) {
       const img = this._el('ce-img');
       const svg = this._el('ce-crop-svg');
@@ -1218,26 +1448,6 @@
       });
     },
 
-    async _buildPdfBlob(dataUrls) {
-      const { jsPDF } = window.jspdf || {};
-      if (!jsPDF) throw new Error('PDF engine is not loaded. Please refresh and try again.');
-      let doc = null;
-      for (let i = 0; i < dataUrls.length; i++) {
-        const im = await new Promise((res, rej) => {
-          const img = new Image();
-          img.onload = () => res(img);
-          img.onerror = rej;
-          img.src = dataUrls[i];
-        });
-        const orientation = im.width > im.height ? 'l' : 'p';
-        const size = [im.width * 0.75, im.height * 0.75];
-        if (i === 0) doc = new jsPDF({ orientation, unit: 'pt', format: size });
-        else doc.addPage(size, orientation);
-        doc.addImage(dataUrls[i], 'JPEG', 0, 0, size[0], size[1], undefined, 'FAST');
-      }
-      return doc.output('blob');
-    },
-
     _triggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1247,6 +1457,35 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
+    },
+
+    _encodeCanvas(canvas, formatId) {
+      const f = FORMATS[formatId] || FORMATS.jpg;
+      return canvas.toDataURL(f.mime, f.quality);
+    },
+
+    // Builds every output file (name + blob) for the current session.
+    async _buildOutputs() {
+      const typed = sanitizeName(this._fileName);
+      const baseName = stripExt(typed) || this._defaultName();
+      const fmt = FORMATS[this._format] || FORMATS.jpg;
+      const outputs = [];
+
+      for (let i = 0; i < this._pages.length; i++) {
+        const canvas = await this._renderProcessedCanvasObj(this._pages[i]);
+        const dataUrl = this._encodeCanvas(canvas, this._format);
+        const name = this._pages.length > 1 ? `${baseName}-${i + 1}.${fmt.ext}` : `${baseName}.${fmt.ext}`;
+        outputs.push({ name, blob: dataUrlToBlob(dataUrl), mimeType: fmt.mime });
+      }
+      return { baseName, ext: fmt.ext, outputs };
+    },
+
+    async _buildZip(baseName, outputs) {
+      if (!window.JSZip) throw new Error('ZIP engine is not loaded. Please refresh and try again.');
+      const zip = new JSZip();
+      outputs.forEach(o => zip.file(o.name, o.blob));
+      const blob = await zip.generateAsync({ type: 'blob' });
+      return { name: `${baseName}.zip`, blob };
     },
 
     async _saveScan(mode) {
@@ -1263,38 +1502,26 @@
       setBusy(true);
 
       try {
-        const baseName = (this._el('ce-filename-input')?.value || defaultScanFilename()).trim() || defaultScanFilename();
-        const format = this._el('ce-format-select')?.value || 'pdf';
-
-        const dataUrls = [];
-        for (const p of this._pages) {
-          dataUrls.push(p.processedDataUrl || await this._renderProcessedPage(p));
-        }
-
-        const thumb = await this._makeThumb(dataUrls[0]);
-        const outputs = [];
-
-        if (format === 'image') {
-          for (let i = 0; i < dataUrls.length; i++) {
-            const name = dataUrls.length > 1
-              ? `${baseName.replace(/\.(jpe?g)$/i, '')}_${i + 1}.jpg`
-              : `${baseName.replace(/\.(jpe?g)$/i, '')}.jpg`;
-            outputs.push({ name, blob: dataUrlToBlob(dataUrls[i]), mimeType: 'image/jpeg', pageCount: 1 });
-          }
-        } else {
-          const blob = await this._buildPdfBlob(dataUrls);
-          const name = baseName.toLowerCase().endsWith('.pdf') ? baseName : `${baseName}.pdf`;
-          outputs.push({ name, blob, mimeType: 'application/pdf', pageCount: dataUrls.length });
-        }
+        const { baseName, outputs } = await this._buildOutputs();
+        const wantZip = this._pages.length > 1 && this._el('ce-zip-chk') && this._el('ce-zip-chk').checked;
 
         if (mode === 'download') {
-          outputs.forEach(o => this._triggerDownload(o.blob, o.name));
-          if (window.showToast) window.showToast(outputs.length > 1 ? `Downloaded ${outputs.length} files.` : `Downloaded "${outputs[0].name}".`, 'success');
+          if (wantZip) {
+            const zip = await this._buildZip(baseName, outputs);
+            this._triggerDownload(zip.blob, zip.name);
+            if (window.showToast) window.showToast(`Downloaded "${zip.name}".`, 'success');
+          } else {
+            outputs.forEach(o => this._triggerDownload(o.blob, o.name));
+            if (window.showToast) {
+              window.showToast(outputs.length > 1 ? `Downloaded ${outputs.length} images.` : `Downloaded "${outputs[0].name}".`, 'success');
+            }
+          }
           setBusy(false);
           return;
         }
 
-        // Save into the Documents workspace
+        // Save every page into the Documents workspace, keeping the custom name.
+        const thumb = await this._makeThumb(outputs.length ? this._pages[0].processedDataUrl || this._pages[0].rawDataUrl : null);
         let first = null;
         for (const o of outputs) {
           const saved = await DriveStorage.saveFileBlob({
@@ -1304,14 +1531,14 @@
             parentId: this._targetFolderId,
             thumbnail: thumb,
             isScan: true,
-            pageCount: o.pageCount
+            pageCount: 1
           });
           if (!first) first = saved;
         }
 
         const cb = this._onSaved;
         this.close();
-        if (window.showToast) window.showToast(`Saved to My Documents${outputs.length > 1 ? ` (${outputs.length} files)` : ''}.`, 'success');
+        if (window.showToast) window.showToast(`Saved to My Documents${outputs.length > 1 ? ` (${outputs.length} images)` : ''}.`, 'success');
         if (cb) cb(first);
       } catch (err) {
         console.error('[CameraScanner] save error:', err);
