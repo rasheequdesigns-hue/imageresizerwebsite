@@ -1,28 +1,32 @@
-﻿/**
- * StudioSuite 50 MASTER TOOLS PRO - App Controller
+/**
+ * StudioSuite 50 MASTER TOOLS - App Controller
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  window.renderFooterContact = async function() {
-    // Always load fresh from Supabase — no hardcoded fallbacks
+  window.renderFooterContact = function() {
     var info = {};
-    try {
-      if (window.SupabaseEngine) {
-        var settings = await SupabaseEngine.getSettings(true);
-        var fc = settings && settings.footer_contact;
-        if (fc) info = typeof fc === 'string' ? JSON.parse(fc) : fc;
-      }
-    } catch(e) { console.warn('[Footer] load failed:', e.message); }
     var nameEl = document.getElementById('footer-company-name');
     var addrEl = document.getElementById('footer-company-address');
     var phoneEl = document.getElementById('footer-company-phone');
     var emailEl = document.getElementById('footer-company-email');
     var hoursEl = document.getElementById('footer-company-hours');
-    if (nameEl) nameEl.textContent = info.company || '';
-    if (addrEl) addrEl.textContent = info.address || '';
-    if (phoneEl) phoneEl.innerHTML = info.phone ? '<i class="fa-solid fa-phone text-indigo-600 mr-2"></i> ' + info.phone : '';
-    if (emailEl) emailEl.innerHTML = info.email ? '<i class="fa-solid fa-envelope text-indigo-600 mr-2"></i> ' + info.email : '';
-    if (hoursEl) hoursEl.innerHTML = info.hours ? '<i class="fa-solid fa-clock text-indigo-600 mr-2"></i> ' + info.hours : '';
+    if (nameEl) nameEl.textContent = info.company || 'StudioSuite 50';
+    if (addrEl) {
+      addrEl.textContent = info.address || '';
+      addrEl.classList.toggle('hidden', !info.address);
+    }
+    if (phoneEl) {
+      phoneEl.innerHTML = info.phone ? '<i class="fa-solid fa-phone text-indigo-600 mr-2"></i>' + info.phone : '';
+      phoneEl.classList.toggle('hidden', !info.phone);
+    }
+    if (emailEl) {
+      emailEl.innerHTML = info.email ? '<i class="fa-solid fa-envelope text-indigo-600 mr-2"></i>' + info.email : '';
+      emailEl.classList.toggle('hidden', !info.email);
+    }
+    if (hoursEl) {
+      hoursEl.innerHTML = info.hours ? '<i class="fa-solid fa-clock text-indigo-600 mr-2"></i>' + info.hours : '';
+      hoursEl.classList.toggle('hidden', !info.hours);
+    }
   };
   renderFooterContact();
 
@@ -68,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'pdf-to-xlsx', name: 'PDF to Excel (XLSX)', category: 'pdf-convert', icon: 'fa-file-excel', color: 'from-emerald-600 to-green-600', badge: 'Smart', description: 'Transform PDF financial tables into editable Excel sheets.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: ['excel-format'] },
     { id: 'xlsx-to-pdf', name: 'Excel (XLSX) to PDF', category: 'pdf-convert', icon: 'fa-table', color: 'from-teal-600 to-emerald-600', description: 'Convert spreadsheets into print-formatted PDF reports.', accept: '.xlsx', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: ['paper-size-orientation'] },
     { id: 'pdf-to-pptx', name: 'PDF to PowerPoint (PPTX)', category: 'pdf-convert', icon: 'fa-file-powerpoint', color: 'from-orange-600 to-amber-600', description: 'Convert PDF pages into editable PowerPoint slide decks.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: ['pptx-layout'] },
-    { id: 'pptx-to-pdf', name: 'PowerPoint (PPTX) to PDF', category: 'pdf-convert', icon: 'fa-file-presentation', color: 'from-red-600 to-orange-500', description: 'Convert slide presentations into compact PDF documents.', accept: '.pptx', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: [] },
+    { id: 'pptx-to-pdf', name: 'PowerPoint (PPTX) to PDF', category: 'pdf-convert', icon: 'fa-file-powerpoint', color: 'from-red-600 to-orange-500', description: 'Convert slide presentations into compact PDF documents.', accept: '.pptx', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: [] },
     { id: 'pdf-to-jpg', name: 'PDF to JPG Converter', category: 'pdf-convert', icon: 'fa-file-image', color: 'from-amber-500 to-orange-600', description: 'Render PDF pages as high-quality JPEG images.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: ['output-img-format', 'resolution-dpi'] },
     { id: 'jpg-to-pdf', name: 'JPG to PDF Converter', category: 'pdf-convert', icon: 'fa-file-export', color: 'from-rose-500 to-red-600', description: 'Combine JPEG images into formatted multi-page PDF.', accept: 'image/*', multiple: true, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['paper-size-orientation', 'image-layout'] },
     { id: 'batch-img-resizer', name: 'Batch Image Resizer', category: 'image-tools', icon: 'fa-expand', color: 'from-amber-500 to-yellow-600', badge: 'Popular', description: 'Resize 100+ images by dimensions, percent, or target size.', accept: 'image/*', multiple: true, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['image-dimensions', 'target-size', 'resample-method'] },
@@ -87,8 +91,8 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'audio-extractor', name: 'Audio Extractor (Video to MP3)', category: 'video-motion', icon: 'fa-music', color: 'from-indigo-600 to-purple-600', description: 'Rip audio tracks out of MP4, MOV, or AVI video files.', accept: 'video/*', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['audio-bitrate', 'audio-format'] },
     { id: 'font-converter', name: 'Font Format Converter', category: 'fonts-typography', icon: 'fa-italic', color: 'from-indigo-600 to-blue-600', badge: 'Font', description: 'Convert between WOFF, WOFF2, TTF, OTF, and EOT formats.', accept: '.ttf,.otf,.woff,.woff2', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['font-output-format'] },
     { id: 'px-rem-calc', name: 'PX to REM / EM Converter', category: 'fonts-typography', icon: 'fa-calculator', color: 'from-teal-600 to-emerald-600', description: 'Real-time conversion utility for CSS measurement units.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.TEXT_INPUT, controls: ['px-rem-picker', 'base-font-size'] },
-    { id: 'text-case-transformer', name: 'Text Case Transformer', category: 'fonts-typography', icon: 'fa-font-case', color: 'from-purple-600 to-pink-600', description: 'Convert UPPERCASE, camelCase, kebab-case, snake_case.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.TEXT_INPUT, controls: ['case-picker'] },
-    { id: 'glassmorphism-gen', name: 'Glassmorphism CSS Generator', category: 'developer-tools', icon: 'fa-sparkles', color: 'from-cyan-500 to-blue-600', badge: 'UI/UX', description: 'Generate backdrop-filter CSS code for frosted glass panels.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.TEXT_INPUT, controls: ['glass-picker'] },
+    { id: 'text-case-transformer', name: 'Text Case Transformer', category: 'fonts-typography', icon: 'fa-text-height', color: 'from-purple-600 to-pink-600', description: 'Convert UPPERCASE, camelCase, kebab-case, snake_case.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.TEXT_INPUT, controls: ['case-picker'] },
+    { id: 'glassmorphism-gen', name: 'Glassmorphism CSS Generator', category: 'developer-tools', icon: 'fa-wand-magic-sparkles', color: 'from-cyan-500 to-blue-600', badge: 'UI/UX', description: 'Generate backdrop-filter CSS code for frosted glass panels.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.TEXT_INPUT, controls: ['glass-picker'] },
     { id: 'color-contrast-wcag', name: 'WCAG Color Contrast Checker', category: 'developer-tools', icon: 'fa-circle-half-stroke', color: 'from-emerald-600 to-teal-600', badge: 'WCAG 2.1', description: 'Test foreground/background hex pairs for AA/AAA compliance.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.TEXT_INPUT, controls: ['contrast-picker'] },
     { id: 'svg-optimizer-svgo', name: 'SVG Optimizer (SVGO)', category: 'developer-tools', icon: 'fa-code', color: 'from-emerald-500 to-cyan-600', badge: 'Dev', description: 'Strip inline metadata, comments, and compress SVG path code.', accept: '.svg', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['svgo-options'] },
     { id: 'opengraph-builder', name: 'OpenGraph Meta Tag Builder', category: 'developer-tools', icon: 'fa-share-nodes', color: 'from-blue-600 to-purple-600', badge: 'SEO', description: 'Generate essential Twitter & Facebook social meta tags.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.TEXT_INPUT, controls: ['og-picker'] },
@@ -148,35 +152,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     visibleTools.forEach(tool => {
-      const isAllowedForUser = window.AuthSubscriptionEngine ? AuthSubscriptionEngine.isToolAllowedForUser(tool.id) : true;
       const card = document.createElement('div');
-      card.className = `tool-card animate-fade-in relative ${!isAllowedForUser ? 'opacity-90 border-amber-200/80 bg-gradient-to-b from-white to-amber-50/30 shadow-sm' : ''}`;
-      
-      if (!isAllowedForUser) {
-        card.onclick = (e) => {
-          e.preventDefault();
-          if (window.AuthSubscriptionEngine) AuthSubscriptionEngine.openProUpgradeLockModal(tool);
-        };
-      } else {
-        card.onclick = () => { window.location.hash = `#tool/${tool.id}`; };
-      }
+      card.className = 'tool-card animate-fade-in relative';
+      card.onclick = () => { window.location.hash = `#tool/${tool.id}`; };
 
-      // Find the minimum required plan name for locked tools
-      let requiredPlanLabel = 'PRO';
-      if (!isAllowedForUser && window.AuthSubscriptionEngine) {
-        const planName = AuthSubscriptionEngine.getRequiredPlanName(tool.id);
-        requiredPlanLabel = planName ? planName + ' Only' : 'PRO';
-      }
-
-      const badgeHtml = !isAllowedForUser 
-        ? `<span class="tool-badge bg-slate-900 text-amber-400 font-extrabold flex items-center gap-1 shadow-md" style="font-size:0.55rem;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><i class="fa-solid fa-lock text-amber-400"></i> ${requiredPlanLabel}</span>`
-        : (tool.badge ? `<span class="tool-badge bg-gradient-to-r ${tool.color} text-white">${tool.badge}</span>` : '');
+      const badgeHtml = tool.badge ? `<span class="tool-badge bg-gradient-to-r ${tool.color} text-white">${tool.badge}</span>` : '';
 
       card.innerHTML = `
         ${badgeHtml}
         <div class="tool-icon-wrapper bg-gradient-to-r ${tool.color} text-white relative">
           <i class="fa-solid ${tool.icon}"></i>
-          ${!isAllowedForUser ? `<div class="absolute inset-0 bg-slate-900/40 rounded-2xl flex items-center justify-center text-amber-400 text-base"><i class="fa-solid fa-lock"></i></div>` : ''}
         </div>
         <h3 class="font-bold text-base mb-1 text-slate-900 flex items-center gap-1.5">
           ${tool.name}
@@ -186,7 +171,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   window.renderTools = renderTools;
-  window.addEventListener('featuresUpdated', () => renderTools());
   window.addEventListener('storage', () => renderTools());
   renderTools();
   if (searchInput) searchInput.addEventListener('input', (e) => {
@@ -198,6 +182,64 @@ document.addEventListener('DOMContentLoaded', () => {
     tab.classList.add('active', 'bg-indigo-600', 'text-white');
     renderTools(searchInput?.value || '', tab.dataset.category);
   }));
+
+  // Helper: safely update quiz stat cards
+  function updateQuizStats() {
+    const qLen = document.getElementById('quiz-content-length');
+    const text = document.getElementById('quiz-extracted-text')?.value || state.extractedText || '';
+    if (qLen) qLen.textContent = `${text.length} chars`;
+    const statQ = document.getElementById('quiz-stat-questions');
+    const statL = document.getElementById('quiz-stat-language');
+    const statT = document.getElementById('quiz-stat-type');
+    const statD = document.getElementById('quiz-stat-difficulty');
+    if (statQ) statQ.textContent = document.getElementById('ctrl-question-count')?.value || '10';
+    if (statL) statL.textContent = (document.getElementById('ctrl-quiz-language')?.value || 'en').toUpperCase();
+    if (statT) statT.textContent = (document.getElementById('ctrl-quiz-type')?.value || 'mcq').toUpperCase();
+    if (statD) statD.textContent = (document.getElementById('ctrl-difficulty-level')?.value || 'medium').toUpperCase();
+  }
+
+  // Helper: render preview for single uploaded image
+  function renderImagePreview(file) {
+    if (!file) return;
+    const workArea = document.getElementById('studio-work-area');
+    if (!workArea) return;
+    let previewEl = document.getElementById('single-image-preview');
+    if (!previewEl) {
+      previewEl = document.createElement('div');
+      previewEl.id = 'single-image-preview';
+      previewEl.className = 'p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-center';
+      workArea.appendChild(previewEl);
+    }
+    const url = URL.createObjectURL(file);
+    previewEl.innerHTML = `<img src="${url}" alt="${file.name}" class="max-h-72 rounded-lg shadow-sm object-contain">`;
+  }
+
+  // Helper: update estimated compressed PDF size label
+  function updateCompressionEstimate(origSize) {
+    const level = document.getElementById('ctrl-compression-level')?.value || 'medium';
+    const ratioMap = { low: 0.85, medium: 0.6, high: 0.4, max: 0.25 };
+    const lbl = document.getElementById('ctrl-compression-label');
+    const labels = { low: 'Highest Quality', medium: 'Balanced', high: 'Small Size', max: 'Smallest Size' };
+    if (lbl) lbl.textContent = `${labels[level] || 'Balanced'} (~${formatFileSize(Math.round(origSize * (ratioMap[level] || 0.6)))})`;
+  }
+
+  // Helper: fallback sample document text for AI summary when empty
+  function generateSampleContent() {
+    return 'Upload or extract text from a document to generate an accurate summary. StudioSuite processes documents locally in your browser without sending files to external servers.';
+  }
+
+  // Helper: fallback plain-text PDF generator using jsPDF
+  async function createPdfBlobFromText(text) {
+    const { jsPDF } = window.jspdf || {};
+    if (jsPDF) {
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      doc.setFontSize(11);
+      const lines = doc.splitTextToSize(String(text || ''), 515);
+      doc.text(lines, 40, 50);
+      return doc.output('blob');
+    }
+    return new Blob([String(text || '')], { type: 'text/plain' });
+  }
 
   function formatFileSize(bytes) {
     if (!bytes || isNaN(bytes) || bytes <= 0) return '0 B';
@@ -231,25 +273,31 @@ document.addEventListener('DOMContentLoaded', () => {
     const hash = window.location.hash;
     const mainApp = document.getElementById('main-app-view');
     const toolStudioView = document.getElementById('tool-studio-view');
-    const adminPage = document.getElementById('admin-page-view');
-    const historyPage = document.getElementById('user-history-view');
+    const documentsView = document.getElementById('documents-view');
     const publicQuizView = document.getElementById('public-quiz-view');
     const quizDashboardView = document.getElementById('quiz-dashboard-view');
 
     if (mainApp) mainApp.classList.add('hidden');
     if (toolStudioView) toolStudioView.classList.add('hidden');
-    if (adminPage) adminPage.classList.add('hidden');
-    if (historyPage) historyPage.classList.add('hidden');
+    if (documentsView) documentsView.classList.add('hidden');
     if (publicQuizView) publicQuizView.classList.add('hidden');
     if (quizDashboardView) quizDashboardView.classList.add('hidden');
 
-    if (hash === '#admin-page' || hash === '#admin') {
-      if (adminPage) {
-        adminPage.classList.remove('hidden');
-        if (window.AdminPanelEngine) AdminPanelEngine.renderAdminPage();
+    if (!hash.startsWith('#documents') && window.FloatingActionMenu) {
+      FloatingActionMenu.unmount();
+    }
+
+    if (hash === '#documents' || hash === '#drive') {
+      if (documentsView) {
+        documentsView.classList.remove('hidden');
+        if (window.DocumentsWorkspace) DocumentsWorkspace.renderWorkspace(documentsView, null);
       }
-    } else if (hash === '#history') {
-      if (historyPage) { historyPage.classList.remove('hidden'); renderUserHistoryPage(); }
+    } else if (hash.startsWith('#documents/')) {
+      const docId = hash.replace('#documents/', '');
+      if (documentsView) {
+        documentsView.classList.remove('hidden');
+        if (window.DocumentsWorkspace) DocumentsWorkspace.renderWorkspace(documentsView, docId);
+      }
     } else if (hash.startsWith('#quiz/') || hash.startsWith('#take-quiz/')) {
       const quizId = hash.replace(/^#(quiz|take-quiz)\//, '');
       if (publicQuizView) {
@@ -265,20 +313,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (hash.startsWith('#tool/')) {
       const toolId = hash.replace('#tool/', '');
       const tool = TOOLS.find(t => t.id === toolId);
-      const isFeatureEnabled = window.AdminPanelEngine && AdminPanelEngine._featuresCache ? AdminPanelEngine._featuresCache[toolId] !== false : true;
-      const isAllowedForUser = window.AuthSubscriptionEngine ? AuthSubscriptionEngine.isToolAllowedForUser(toolId) : false;
-
-      if (!isFeatureEnabled) {
-        mainApp.classList.remove('hidden');
-        window.location.hash = '#';
-        if (window.showToast) showToast('This tool has been globally disabled by the administrator.', 'error');
-      } else if (tool && toolStudioView && isAllowedForUser) {
+      if (tool && toolStudioView) {
         toolStudioView.classList.remove('hidden');
         renderDedicatedToolStudioPage(tool);
-      } else if (tool && toolStudioView && !isAllowedForUser) {
-        mainApp.classList.remove('hidden');
-        window.location.hash = '#';
-        if (window.AuthSubscriptionEngine) AuthSubscriptionEngine.openProUpgradeLockModal(tool);
       } else if (mainApp) mainApp.classList.remove('hidden');
     } else if (mainApp) mainApp.classList.remove('hidden');
   }
@@ -643,7 +680,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return `
         <div class="space-y-4">
           <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg flex-shrink-0"><i class="fa-solid fa-shield-check"></i></div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg flex-shrink-0"><i class="fa-solid fa-shield-halved"></i></div>
             <div>
               <h4 class="text-xs font-bold text-emerald-900">100% Visual Fidelity Preserved</h4>
               <p class="text-[11px] text-emerald-700">Strictly preserves 100% visual fidelity and image resolution. Removes EXIF profiles, XML metadata, annotations, unreferenced objects, and compacts streams.</p>
@@ -799,7 +836,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div id="batch-mode-inputs" class="flex items-center gap-2 text-xs">
               <input type="number" id="batch-width" placeholder="Width (px)" class="custom-input py-1 px-2 w-24">
-              <span>Ã—</span>
+              <span>×</span>
               <input type="number" id="batch-height" placeholder="Height (px)" class="custom-input py-1 px-2 w-24">
               <label class="inline-flex items-center gap-1 font-bold text-slate-600 ml-1"><input type="checkbox" id="batch-lock-aspect" checked class="accent-indigo-600"> Lock Aspect</label>
             </div>
@@ -1000,7 +1037,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (tool.id === 'pptx-to-pdf') {
       initPptxToPdfView(file);
     } else if (tool.uiType === TOOL_UI_TYPES.CONVERTER_SIMPLE || tool.id === 'pdf-to-docx' || tool.id === 'docx-to-pdf') {
-      // Converter tools "” just show file info, work area already visible, ready to process
+      // Converter tools — just show file info, work area already visible, ready to process
       const convInfoEl = document.getElementById('converter-file-info');
       if (convInfoEl) {
         convInfoEl.innerHTML = `<div class="flex items-center gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
@@ -1209,7 +1246,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">${idx + 1}</div>
             <div>
               <h5 class="text-xs font-extrabold text-slate-900">${doc.title}</h5>
-              <p class="text-[10px] text-slate-500 font-bold">Pages ${doc.startPage} "“ ${doc.endPage} (${doc.pageCount} Pages)</p>
+              <p class="text-[10px] text-slate-500 font-bold">Pages ${doc.startPage} – ${doc.endPage} (${doc.pageCount} Pages)</p>
             </div>
           </div>
           <div class="flex items-center gap-2 text-xs">
@@ -1900,7 +1937,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (mode === 'target-size') {
       box.innerHTML = '<label class="font-bold text-slate-600">Target Size Limit:</label><input type="number" id="batch-target-kb" value="500" min="10" class="custom-input py-1 px-2 w-24"><span>KB</span>';
     } else {
-      box.innerHTML = '<input type="number" id="batch-width" placeholder="Width (px)" class="custom-input py-1 px-2 w-24"><span>Ã—</span><input type="number" id="batch-height" placeholder="Height (px)" class="custom-input py-1 px-2 w-24"><label class="inline-flex items-center gap-1 font-bold text-slate-600 ml-1"><input type="checkbox" id="batch-lock-aspect" checked class="accent-indigo-600"> Lock Aspect</label>';
+      box.innerHTML = '<input type="number" id="batch-width" placeholder="Width (px)" class="custom-input py-1 px-2 w-24"><span>×</span><input type="number" id="batch-height" placeholder="Height (px)" class="custom-input py-1 px-2 w-24"><label class="inline-flex items-center gap-1 font-bold text-slate-600 ml-1"><input type="checkbox" id="batch-lock-aspect" checked class="accent-indigo-600"> Lock Aspect</label>';
     }
   };
 
@@ -2030,9 +2067,9 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'resolution-dpi': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-gauge text-indigo-600"></i> Output Resolution (DPI)</label><select id="ctrl-dpi" class="custom-input w-full text-xs"><option value="72">72 DPI (Web / Screen)</option><option value="150">150 DPI (Tablet / E-Reader)</option><option value="300" selected>300 DPI (Standard Print)</option><option value="600">600 DPI (High Res / Prepress)</option></select></div>`;
       case 'image-dimensions': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-maximize text-indigo-600"></i> Resize Dimensions</label><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] text-slate-500">Width (px)</label><input type="number" id="ctrl-img-width" class="custom-input w-full text-xs" placeholder="Auto"></div><div><label class="text-[10px] text-slate-500">Height (px)</label><input type="number" id="ctrl-img-height" class="custom-input w-full text-xs" placeholder="Auto"></div></div><label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700"><input type="checkbox" id="ctrl-lock-aspect" checked class="accent-indigo-600"> Lock aspect ratio (recommended)</label></div>`;
       case 'resample-method': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i> Resample Quality</label><select id="ctrl-resample" class="custom-input w-full text-xs"><option value="lanczos">Lanczos (Sharpest, print)</option><option value="bicubic" selected>Bicubic (Smooth, photo)</option><option value="bilinear">Bilinear (Fast)</option><option value="nearest">Nearest Neighbor (Pixel art)</option></select></div>`;
-      case 'upscale-factor': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-expand text-indigo-600"></i> Upscale Multiplier</label><select id="ctrl-upscale" class="custom-input w-full text-xs"><option value="2">2Ã— Enhanced Resolution</option><option value="4" selected>4Ã— Super Resolution</option><option value="8">8Ã— Ultra Resolution (slowest)</option></select></div>`;
+      case 'upscale-factor': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-expand text-indigo-600"></i> Upscale Multiplier</label><select id="ctrl-upscale" class="custom-input w-full text-xs"><option value="2">2× Enhanced Resolution</option><option value="4" selected>4× Super Resolution</option><option value="8">8× Ultra Resolution (slowest)</option></select></div>`;
       case 'denoise-level': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-droplet text-indigo-600"></i> Noise Reduction</label><select id="ctrl-denoise" class="custom-input w-full text-xs"><option value="none">None (preserve grain)</option><option value="low" selected>Low / Subtle</option><option value="medium">Medium</option><option value="high">High (strong cleanup)</option></select></div>`;
-      case 'paper-size-orientation': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-file text-indigo-600"></i> Paper & Orientation</label><select id="ctrl-paper-size" class="custom-input w-full text-xs mb-1"><option value="A4" selected>A4 International (210Ã—297mm)</option><option value="Letter">US Letter (8.5Ã—11 in)</option><option value="Legal">US Legal (8.5Ã—14 in)</option><option value="A3">A3 Poster (297Ã—420mm)</option><option value="fit">Fit to Content Size</option></select><div class="grid grid-cols-2 gap-1"><label class="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-500 transition bg-indigo-50 border-indigo-500"><input type="radio" name="orientation" value="portrait" checked class="accent-indigo-600"><span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-file-lines"></i> Portrait</span></label><label class="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-500 transition"><input type="radio" name="orientation" value="landscape" class="accent-indigo-600"><span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-file-lines fa-rotate-90"></i> Landscape</span></label></div></div>`;
+      case 'paper-size-orientation': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-file text-indigo-600"></i> Paper & Orientation</label><select id="ctrl-paper-size" class="custom-input w-full text-xs mb-1"><option value="A4" selected>A4 International (210×297mm)</option><option value="Letter">US Letter (8.5×11 in)</option><option value="Legal">US Legal (8.5×14 in)</option><option value="A3">A3 Poster (297×420mm)</option><option value="fit">Fit to Content Size</option></select><div class="grid grid-cols-2 gap-1"><label class="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-500 transition bg-indigo-50 border-indigo-500"><input type="radio" name="orientation" value="portrait" checked class="accent-indigo-600"><span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-file-lines"></i> Portrait</span></label><label class="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-500 transition"><input type="radio" name="orientation" value="landscape" class="accent-indigo-600"><span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-file-lines fa-rotate-90"></i> Landscape</span></label></div></div>`;
       case 'image-layout': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-layer-group text-indigo-600"></i> Multi-Image Layout</label><select id="ctrl-img-layout" class="custom-input w-full text-xs"><option value="one-per-page" selected>One Image per Page</option><option value="fit-multiple">Fit as Many as Possible</option><option value="2-per-page">2 Images per Page</option><option value="4-per-page">4 Images per Page (contact sheet)</option></select><div class="space-y-1 pt-1"><label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700"><input type="checkbox" id="ctrl-margin-auto" checked class="accent-indigo-600"> Auto-center margins</label><br><label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700"><input type="checkbox" id="ctrl-page-numbers" class="accent-indigo-600"> Add page numbers</label></div></div>`;
       case 'docx-format-options': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-file-word text-indigo-600"></i> DOCX Layout Mode</label><select id="ctrl-docx-mode" class="custom-input w-full text-xs"><option value="faithful" selected>Faithful Visual Layout (frames)</option><option value="flowable">Editable Flowable Text (recommended)</option><option value="text-only">Text Extraction Only</option></select></div>`;
       case 'excel-format': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-table-cells text-indigo-600"></i> Table Extraction Mode</label><select id="ctrl-excel-mode" class="custom-input w-full text-xs"><option value="ai" selected>Smart Table Detection (AI)</option><option value="ocr-grid">OCR Grid Extraction</option><option value="whole-page">Whole Page -> Single Sheet</option></select></div>`;
@@ -2053,11 +2090,11 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'font-output-format': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-font text-indigo-600"></i> Target Format(s)</label><div class="space-y-1 text-[11px]">${['WOFF2','WOFF','TTF','OTF','EOT'].map(f=>`<label class="flex items-center gap-1.5 font-bold text-slate-700 p-1.5 rounded hover:bg-slate-50 cursor-pointer"><input type="checkbox" ${f!=='EOT'?'checked':''} class="font-format-check accent-indigo-600" value="${f.toLowerCase()}"> ${f} <span class="text-slate-400 font-normal text-[10px] ml-auto">${fontHint(f)}</span></label>`).join('')}</div></div>`;
       case 'px-rem-picker': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-calculator text-indigo-600"></i> Conversion Type</label><select id="ctrl-pxrem-type" class="custom-input w-full text-xs"><option value="px-to-rem" selected>PX -> REM</option><option value="rem-to-px">REM -> PX</option><option value="px-to-em">PX -> EM</option><option value="em-to-px">EM -> PX</option></select></div>`;
       case 'base-font-size': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-text-height text-indigo-600"></i> Root Font Size (PX)</label><input type="number" id="ctrl-base-font" class="custom-input w-full text-xs" value="16" min="8" max="32"><p class="text-[10px] text-slate-400">Browser default: 16px. Custom designs may use 10px (62.5% trick).</p></div>`;
-      case 'case-picker': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-font-case text-indigo-600"></i> Target Case</label><select id="ctrl-case-type" class="custom-input w-full text-xs"><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title" selected>Title Case</option><option value="sentence">Sentence case</option><option value="camel">camelCase</option><option value="pascal">PascalCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option></select></div>`;
-      case 'glass-picker': return `<div class="space-y-3"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-sparkles text-indigo-600"></i> Glassmorphism Params</label><div><label class="text-[10px] text-slate-500 flex justify-between">Blur: <span id="lbl-blur">16px</span></label><input type="range" id="ctrl-blur" min="0" max="60" value="16" class="w-full accent-indigo-600"></div><div><label class="text-[10px] text-slate-500 flex justify-between">Opacity: <span id="lbl-opacity">10%</span></label><input type="range" id="ctrl-opacity" min="0" max="100" value="10" class="w-full accent-indigo-600"></div><div><label class="text-[10px] text-slate-500 flex justify-between">Saturation: <span id="lbl-sat">180%</span></label><input type="range" id="ctrl-sat" min="50" max="300" value="180" class="w-full accent-indigo-600"></div><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] text-slate-500">BG Color</label><input type="color" id="ctrl-glass-bg" value="#ffffff" class="w-full h-8 rounded"></div><div><label class="text-[10px] text-slate-500">Border</label><input type="color" id="ctrl-glass-border" value="#ffffff" class="w-full h-8 rounded"></div></div><div id="glass-preview" class="h-20 rounded-xl mt-2 flex items-center justify-center relative overflow-hidden"><div class="absolute inset-0 bg-gradient-to-br from-indigo-400 via-purple-400 to-pink-400"></div><div id="glass-preview-box" class="relative z-10 px-3 py-2 rounded-lg text-[10px] font-bold text-slate-900 border">Preview Box</div></div></div>`;
+      case 'case-picker': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-text-height text-indigo-600"></i> Target Case</label><select id="ctrl-case-type" class="custom-input w-full text-xs"><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title" selected>Title Case</option><option value="sentence">Sentence case</option><option value="camel">camelCase</option><option value="pascal">PascalCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option></select></div>`;
+      case 'glass-picker': return `<div class="space-y-3"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i> Glassmorphism Params</label><div><label class="text-[10px] text-slate-500 flex justify-between">Blur: <span id="lbl-blur">16px</span></label><input type="range" id="ctrl-blur" min="0" max="60" value="16" class="w-full accent-indigo-600"></div><div><label class="text-[10px] text-slate-500 flex justify-between">Opacity: <span id="lbl-opacity">10%</span></label><input type="range" id="ctrl-opacity" min="0" max="100" value="10" class="w-full accent-indigo-600"></div><div><label class="text-[10px] text-slate-500 flex justify-between">Saturation: <span id="lbl-sat">180%</span></label><input type="range" id="ctrl-sat" min="50" max="300" value="180" class="w-full accent-indigo-600"></div><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] text-slate-500">BG Color</label><input type="color" id="ctrl-glass-bg" value="#ffffff" class="w-full h-8 rounded"></div><div><label class="text-[10px] text-slate-500">Border</label><input type="color" id="ctrl-glass-border" value="#ffffff" class="w-full h-8 rounded"></div></div><div id="glass-preview" class="h-20 rounded-xl mt-2 flex items-center justify-center relative overflow-hidden"><div class="absolute inset-0 bg-gradient-to-br from-indigo-400 via-purple-400 to-pink-400"></div><div id="glass-preview-box" class="relative z-10 px-3 py-2 rounded-lg text-[10px] font-bold text-slate-900 border">Preview Box</div></div></div>`;
       case 'contrast-picker': return `<div class="space-y-3"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-circle-half-stroke text-indigo-600"></i> Color Pair to Test</label><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] text-slate-500">Foreground (Text)</label><div class="flex gap-1"><input type="color" id="ctrl-fg" value="#000000" class="w-10 h-8 rounded"><input type="text" id="ctrl-fg-hex" class="custom-input flex-1 text-xs font-mono" value="#000000"></div></div><div><label class="text-[10px] text-slate-500">Background</label><div class="flex gap-1"><input type="color" id="ctrl-bg" value="#ffffff" class="w-10 h-8 rounded"><input type="text" id="ctrl-bg-hex" class="custom-input flex-1 text-xs font-mono" value="#ffffff"></div></div></div><div id="wcag-result" class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1"></div></div>`;
       case 'svgo-options': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-code text-indigo-600"></i> SVGO Optimization</label><div class="space-y-1 text-[11px]">${[['cleanupAttrs',true,'Remove attributes whitespace'],['removeMetadata',true,'Remove metadata/comments'],['removeUselessStrokeAndFill',true,'Remove unnecessary fills'],['collapseGroups',true,'Collapse useless groups'],['removeViewBox',false,'Remove viewBox (not recommended)'],['removeDimensions',true,'Remove width/height attrs']].map(([k,v,d])=>`<label class="flex items-start gap-1.5 font-bold text-slate-700 p-1.5 rounded hover:bg-slate-50 cursor-pointer"><input type="checkbox" ${v?'checked':''} class="svgo-check accent-indigo-600 mt-0.5" value="${k}"><div class="flex-1">${d}<span class="text-slate-400 font-normal block text-[10px]">${k}</span></div></label>`).join('')}</div></div>`;
-      case 'og-picker': return `<div class="space-y-2 text-xs"><div><label class="text-[10px] font-bold text-slate-500 uppercase">Site / Page Title</label><input type="text" id="ctrl-og-title" class="custom-input w-full text-xs" placeholder="My Awesome Website"></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">Description</label><textarea id="ctrl-og-desc" rows="2" class="custom-input w-full text-xs" placeholder="Short description (under 200 chars)..."></textarea></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">URL</label><input type="text" id="ctrl-og-url" class="custom-input w-full text-xs" placeholder="https://example.com"></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">Image URL (1200Ã—630)</label><input type="text" id="ctrl-og-img" class="custom-input w-full text-xs" placeholder="https://.../og-image.png"></div><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] font-bold text-slate-500 uppercase">Type</label><select id="ctrl-og-type" class="custom-input w-full text-xs"><option>website</option><option>article</option><option>product</option><option>profile</option></select></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">Twitter Card</label><select id="ctrl-og-tw" class="custom-input w-full text-xs"><option>summary_large_image</option><option>summary</option><option>app</option></select></div></div></div>`;
+      case 'og-picker': return `<div class="space-y-2 text-xs"><div><label class="text-[10px] font-bold text-slate-500 uppercase">Site / Page Title</label><input type="text" id="ctrl-og-title" class="custom-input w-full text-xs" placeholder="My Awesome Website"></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">Description</label><textarea id="ctrl-og-desc" rows="2" class="custom-input w-full text-xs" placeholder="Short description (under 200 chars)..."></textarea></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">URL</label><input type="text" id="ctrl-og-url" class="custom-input w-full text-xs" placeholder="https://example.com"></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">Image URL (1200×630)</label><input type="text" id="ctrl-og-img" class="custom-input w-full text-xs" placeholder="https://.../og-image.png"></div><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] font-bold text-slate-500 uppercase">Type</label><select id="ctrl-og-type" class="custom-input w-full text-xs"><option>website</option><option>article</option><option>product</option><option>profile</option></select></div><div><label class="text-[10px] font-bold text-slate-500 uppercase">Twitter Card</label><select id="ctrl-og-tw" class="custom-input w-full text-xs"><option>summary_large_image</option><option>summary</option><option>app</option></select></div></div></div>`;
       case 'scale-reference': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-ruler text-indigo-600"></i> Known Dimension</label><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] text-slate-500">Measured on PDF (pts)</label><input type="number" id="ctrl-ref-pts" class="custom-input w-full text-xs" placeholder="e.g. 120"></div><div><label class="text-[10px] text-slate-500">Real Length (m)</label><input type="number" id="ctrl-ref-m" class="custom-input w-full text-xs" placeholder="e.g. 5.0" step="0.01"></div></div><select id="ctrl-unit" class="custom-input w-full text-xs mt-1"><option value="m" selected>Meters</option><option value="cm">Centimeters</option><option value="mm">Millimeters</option><option value="ft">Feet & Inches</option></select></div>`;
       case 'bates-prefix': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-gavel text-indigo-600"></i> Bates Number Format</label><div><label class="text-[10px] text-slate-500">Prefix / Matter</label><input type="text" id="ctrl-bates-prefix" class="custom-input w-full text-xs font-mono" placeholder="ABC-2026-"></div></div>`;
       case 'bates-start': return `<div class="space-y-2"><div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] text-slate-500">Start Number</label><input type="number" id="ctrl-bates-start" class="custom-input w-full text-xs" value="1"></div><div><label class="text-[10px] text-slate-500">Pad Digits</label><input type="number" id="ctrl-bates-pad" class="custom-input w-full text-xs" value="6" min="3" max="10"></div></div><div><label class="text-[10px] text-slate-500">Position</label><select id="ctrl-bates-pos" class="custom-input w-full text-xs"><option value="br" selected>Bottom Right</option><option value="bl">Bottom Left</option><option value="tr">Top Right</option><option value="tl">Top Left</option></select></div></div>`;
@@ -2381,7 +2418,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
               <div id="overlay-progress-bar" class="h-2 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-300 animate-pulse" style="width: 15%"></div>
             </div>
-            <p class="text-[10px] text-slate-400 text-center">Your file never leaves your device "” 100% in-browser processing</p>
+            <p class="text-[10px] text-slate-400 text-center">Your file never leaves your device — 100% in-browser processing</p>
           </div>`;
         document.body.appendChild(overlay);
       }
@@ -2512,7 +2549,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const preset = document.getElementById('smart-compress-preset')?.value || document.getElementById('ctrl-compression-level')?.value || 'medium';
           setOverlayProgress(10, 'Starting smart compression...');
           const compRes = await PDFEngine.compressPDF(await state.files[0].arrayBuffer(), preset, (pct) => {
-            setOverlayProgress(10 + pct * 0.85, `Optimising page ${Math.ceil(pct / (100 / (state.pdfPageCards.length || 1)))} "” ${pct}% done...`);
+            setOverlayProgress(10 + pct * 0.85, `Optimising page ${Math.ceil(pct / (100 / (state.pdfPageCards.length || 1)))} — ${pct}% done...`);
           });
           setOverlayProgress(98, 'Finalising...');
           resultBlob = new Blob([compRes.bytes], { type: 'application/pdf' });
@@ -2535,7 +2572,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const metEl = document.getElementById('lossless-metric-result');
           if (metEl) {
             metEl.classList.remove('hidden');
-            metEl.innerHTML = `<i class="fa-solid fa-shield-check text-teal-600 mr-2"></i>Lossless: <b>${formatFileSize(shrinkRes.originalSize)}</b> -> <b>${formatFileSize(shrinkRes.compressedSize)}</b> <span class="text-emerald-700 font-black">(${shrinkRes.percentSaved}% saved "” 100% fidelity)</span>`;
+            metEl.innerHTML = `<i class="fa-solid fa-shield-halved text-teal-600 mr-2"></i>Lossless: <b>${formatFileSize(shrinkRes.originalSize)}</b> -> <b>${formatFileSize(shrinkRes.compressedSize)}</b> <span class="text-emerald-700 font-black">(${shrinkRes.percentSaved}% saved — 100% fidelity)</span>`;
           }
           showToast('Lossless shrink complete!', 'success');
         }
@@ -2546,7 +2583,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const targetUnitEl = document.getElementById('target-size-unit') || document.getElementById('ctrl-target-unit');
           const targetUnit   = targetUnitEl?.value || 'MB';
           const targetBytes  = targetUnit === 'MB' ? targetVal * 1024 * 1024 : targetVal * 1024;
-          setOverlayProgress(5, `Target: ${targetVal} ${targetUnit} "” starting iterative compression...`);
+          setOverlayProgress(5, `Target: ${targetVal} ${targetUnit} — starting iterative compression...`);
           const targetRes = await PDFEngine.shrinkPDFTargetSize(await state.files[0].arrayBuffer(), targetBytes, (statusStr) => {
             setOverlayProgress(30, statusStr);
           });
@@ -2558,7 +2595,7 @@ document.addEventListener('DOMContentLoaded', () => {
             feedEl.classList.remove('hidden');
             feedEl.innerHTML = targetRes.hitTarget
               ? `<div class="p-3 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200 font-bold text-xs flex items-center gap-2"><i class="fa-solid fa-check-circle text-emerald-600"></i>Target met! Compressed to <b>${formatFileSize(targetRes.finalSize)}</b></div>`
-              : `<div class="p-3 bg-amber-50 text-amber-800 rounded-xl border border-amber-200 font-bold text-xs flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-amber-500"></i>Best achievable: <b>${formatFileSize(targetRes.finalSize)}</b> "” target could not be strictly met.</div>`;
+              : `<div class="p-3 bg-amber-50 text-amber-800 rounded-xl border border-amber-200 font-bold text-xs flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-amber-500"></i>Best achievable: <b>${formatFileSize(targetRes.finalSize)}</b> — target could not be strictly met.</div>`;
           }
           showToast('Target compression finished!', 'success');
         }
@@ -2756,8 +2793,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (resultBlob) {
           state.processedResult = { blob: resultBlob, filename };
-          const currentUser = window.AuthSubscriptionEngine ? AuthSubscriptionEngine.getCurrentUser() : null;
-          if (window.SupabaseEngine) SupabaseEngine.saveWorkHistory(currentUser?.id, tool.id, tool.name, filename, resultBlob.size);
           const btnDl = document.getElementById('studio-btn-download');
           if (btnDl) {
             btnDl.classList.remove('hidden');
@@ -3157,15 +3192,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function dataURLtoBlob(dataurl) {
-    var arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1],
-        bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n);
-    while(n--){
-      u8arr[n] = bstr.charCodeAt(n);
-    }
-    return new Blob([u8arr], {type:mime});
-  }
-
   function getSentences(text) {
     return (text || '').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 20);
   }
@@ -3189,9 +3215,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const QUIZ_I18N = {
     en: { q: 'Question', ans: 'Correct Answer', exp: 'Explanation', difficulty: 'Difficulty', select: 'Select your answer', trueFalseTrue: 'True', trueFalseFalse: 'False', fillBlank: 'Fill in the blank by replacing the highlighted word.', shortAnswer: 'Write your answer in the space provided.', flashcardQ: 'Question', flashcardA: 'Answer' },
     ar: { q: 'Ø§Ù„Ø³Ø¤Ø§Ù„', ans: 'Ø§Ù„Ø¥Ø¬Ø§Ø¨Ø© Ø§Ù„ØµØ­ÙŠØ­Ø©', exp: 'Ø§Ù„Ø´Ø±Ø­ ÙˆØ§Ù„ØªÙˆØ¶ÙŠØ­', difficulty: 'Ø§Ù„ØµØ¹ÙˆØ¨Ø©', select: 'Ø§Ø®ØªØ± Ø¥Ø¬Ø§Ø¨ØªÙƒ Ø§Ù„Ù…Ù†Ø§Ø³Ø¨Ø©', trueFalseTrue: 'ØµØ­ÙŠØ­', trueFalseFalse: 'Ø®Ø·Ø£', fillBlank: 'Ø§Ù…Ù„Ø£ Ø§Ù„ÙØ±Ø§Øº Ø¨Ø§Ù„ÙƒÙ„Ù…Ø© Ø§Ù„Ù…Ù†Ø§Ø³Ø¨Ø©.', shortAnswer: 'Ø§ÙƒØªØ¨ Ø¥Ø¬Ø§Ø¨ØªÙƒ ÙÙŠ Ø§Ù„Ù…ÙƒØ§Ù† Ø§Ù„Ù…Ø®ØµØµ.', flashcardQ: 'Ø§Ù„Ø³Ø¤Ø§Ù„', flashcardA: 'Ø§Ù„Ø¥Ø¬Ø§Ø¨Ø©' },
-    es: { q: 'Pregunta', ans: 'Respuesta Correcta', exp: 'ExplicaciÃ³n', difficulty: 'Dificultad', select: 'Selecciona tu respuesta', trueFalseTrue: 'Verdadero', trueFalseFalse: 'Falso', fillBlank: 'Rellena el espacio en blanco.', shortAnswer: 'Escribe tu respuesta.', flashcardQ: 'Pregunta', flashcardA: 'Respuesta' },
-    fr: { q: 'Question', ans: 'Bonne RÃ©ponse', exp: 'Explication', difficulty: 'DifficultÃ©', select: 'SÃ©lectionnez votre rÃ©ponse', trueFalseTrue: 'Vrai', trueFalseFalse: 'Faux', fillBlank: 'Remplissez le blanc.', shortAnswer: 'Ã‰crivez votre rÃ©ponse.', flashcardQ: 'Question', flashcardA: 'RÃ©ponse' },
-    de: { q: 'Frage', ans: 'Richtige Antwort', exp: 'ErklÃ¤rung', difficulty: 'Schwierigkeit', select: 'WÃ¤hlen Sie Ihre Antwort', trueFalseTrue: 'Wahr', trueFalseFalse: 'Falsch', fillBlank: 'FÃ¼llen Sie die LÃ¼cke.', shortAnswer: 'Schreiben Sie Ihre Antwort.', flashcardQ: 'Frage', flashcardA: 'Antwort' },
+    es: { q: 'Pregunta', ans: 'Respuesta Correcta', exp: 'Explicación', difficulty: 'Dificultad', select: 'Selecciona tu respuesta', trueFalseTrue: 'Verdadero', trueFalseFalse: 'Falso', fillBlank: 'Rellena el espacio en blanco.', shortAnswer: 'Escribe tu respuesta.', flashcardQ: 'Pregunta', flashcardA: 'Respuesta' },
+    fr: { q: 'Question', ans: 'Bonne Réponse', exp: 'Explication', difficulty: 'Difficulté', select: 'Sélectionnez votre réponse', trueFalseTrue: 'Vrai', trueFalseFalse: 'Faux', fillBlank: 'Remplissez le blanc.', shortAnswer: 'Écrivez votre réponse.', flashcardQ: 'Question', flashcardA: 'Réponse' },
+    de: { q: 'Frage', ans: 'Richtige Antwort', exp: 'Erklärung', difficulty: 'Schwierigkeit', select: 'Wählen Sie Ihre Antwort', trueFalseTrue: 'Wahr', trueFalseFalse: 'Falsch', fillBlank: 'Füllen Sie die Lücke.', shortAnswer: 'Schreiben Sie Ihre Antwort.', flashcardQ: 'Frage', flashcardA: 'Antwort' },
     hi: { q: 'à¤ªà¥à¤°à¤¶à¥à¤¨', ans: 'à¤¸à¤¹à¥€ à¤‰à¤¤à¥à¤¤à¤°', exp: 'à¤µà¥à¤¯à¤¾à¤–à¥à¤¯à¤¾', difficulty: 'à¤•à¤ à¤¿à¤¨à¤¾à¤ˆ', select: 'à¤…à¤ªà¤¨à¤¾ à¤‰à¤¤à¥à¤¤à¤° à¤šà¥à¤¨à¥‡à¤‚', trueFalseTrue: 'à¤¸à¤¤à¥à¤¯', trueFalseFalse: 'à¤…à¤¸à¤¤à¥à¤¯', fillBlank: 'à¤°à¤¿à¤•à¥à¤¤ à¤¸à¥à¤¥à¤¾à¤¨ à¤­à¤°à¥‡à¤‚à¥¤', shortAnswer: 'à¤…à¤ªà¤¨à¤¾ à¤‰à¤¤à¥à¤¤à¤° à¤²à¤¿à¤–à¥‡à¤‚à¥¤', flashcardQ: 'à¤ªà¥à¤°à¤¶à¥à¤¨', flashcardA: 'à¤‰à¤¤à¥à¤¤à¤°' },
     zh: { q: 'é—®é¢˜', ans: 'æ­£ç¡®ç­”æ¡ˆ', exp: 'è§£æž', difficulty: 'éš¾åº¦', select: 'è¯·é€‰æ‹©æ‚¨çš„ç­”æ¡ˆ', trueFalseTrue: 'æ­£ç¡®', trueFalseFalse: 'é”™è¯¯', fillBlank: 'è¯·åœ¨ç©ºç™½å¤„å¡«å…¥æ­£ç¡®çš„è¯è¯­ã€‚', shortAnswer: 'è¯·åœ¨ä¸‹æ–¹å¡«å†™æ‚¨çš„ç­”æ¡ˆã€‚', flashcardQ: 'é—®é¢˜', flashcardA: 'ç­”æ¡ˆ' },
     ja: { q: 'è³ªå•', ans: 'æ­£è§£', exp: 'è§£èª¬', difficulty: 'é›£æ˜“åº¦', select: 'å›žç­”ã‚’é¸æŠžã—ã¦ãã ã•ã„', trueFalseTrue: 'æ­£ã—ã„', trueFalseFalse: 'èª¤ã‚Š', fillBlank: 'ç©ºæ¬„ã«é©åˆ‡ãªå˜èªžã‚’å…¥åŠ›ã—ã¦ãã ã•ã„ã€‚', shortAnswer: 'å›žç­”ã‚’å…¥åŠ›ã—ã¦ãã ã•ã„ã€‚', flashcardQ: 'è³ªå•', flashcardA: 'å›žç­”' },
@@ -3203,7 +3229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!text) return '';
     let s = text;
     s = s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
-    s = s.replace(/(?:Ã‚|Ãƒ|Ã¤|Ã¢|Ã¯|¿|½|Ã¢€”|Ã¢€|Ã¢€“)/g, ' ');
+    s = s.replace(/(?:Ã‚|Ãƒ|ä|Ã¢|Ã¯|¿|½|Ã¢€”|Ã¢€|Ã¢€“)/g, ' ');
     s = s.replace(/(?<=^|\s)[b-hjk-zB-HJK-Z](?=\s|$)/g, ' ');
     s = s.replace(/\s+/g, ' ').trim();
     return s;
@@ -3266,24 +3292,24 @@ document.addEventListener('DOMContentLoaded', () => {
       ],
       es: [
         "El documento analiza conceptos fundamentales y datos esenciales.",
-        "La revisiÃ³n continua ayuda a consolidar la comprensiÃ³n y adquirir habilidades.",
-        "Los sistemas modernos utilizan tecnologÃ­as avanzadas para mejorar la eficiencia.",
-        "El anÃ¡lisis evaluativo contribuye a tomar decisiones acertadas.",
-        "El conocimiento y la investigaciÃ³n son pilares fundamentales para la innovaciÃ³n."
+        "La revisión continua ayuda a consolidar la comprensión y adquirir habilidades.",
+        "Los sistemas modernos utilizan tecnologías avanzadas para mejorar la eficiencia.",
+        "El análisis evaluativo contribuye a tomar decisiones acertadas.",
+        "El conocimiento y la investigación son pilares fundamentales para la innovación."
       ],
       fr: [
         "Le document traite des concepts fondamentaux et des informations essentielles.",
-        "L'examen continu aide Ã  consolider la comprÃ©hension et Ã  acquÃ©rir des compÃ©tences.",
-        "Les systÃ¨mes modernes utilisent des technologies avancÃ©es pour amÃ©liorer l'efficacitÃ©.",
-        "L'analyse d'Ã©valuation contribue Ã  la prise de dÃ©cisions Ã©clairÃ©es.",
+        "L'examen continu aide à consolider la compréhension et à acquérir des compétences.",
+        "Les systèmes modernes utilisent des technologies avancées pour améliorer l'efficacité.",
+        "L'analyse d'évaluation contribue à la prise de décisions éclairées.",
         "La connaissance et la recherche sont des piliers essentiels de l'innovation."
       ],
       de: [
         "Das Dokument behandelt grundlegende Konzepte und wesentliche Informationen.",
-        "Die kontinuierliche ÃœberprÃ¼fung hilft, das VerstÃ¤ndnis zu festigen.",
+        "Die kontinuierliche Überprüfung hilft, das Verständnis zu festigen.",
         "Moderne Systeme nutzen fortschrittliche Technologien zur Effizienzsteigerung.",
-        "Die Evaluierungsanalyse trÃ¤gt zu fundierten Entscheidungen bei.",
-        "Wissen und Forschung sind wesentliche SÃ¤ulen fÃ¼r Innovation."
+        "Die Evaluierungsanalyse trägt zu fundierten Entscheidungen bei.",
+        "Wissen und Forschung sind wesentliche Säulen für Innovation."
       ],
       hi: [
         "à¤¯à¤¹ à¤¦à¤¸à¥à¤¤à¤¾à¤µà¥‡à¤œ à¤®à¤¹à¤¤à¥à¤µà¤ªà¥‚à¤°à¥à¤£ à¤…à¤µà¤§à¤¾à¤°à¤£à¤¾à¤“à¤‚ à¤”à¤° à¤†à¤µà¤¶à¥à¤¯à¤• à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€ à¤•à¤¾ à¤µà¤¿à¤¶à¥à¤²à¥‡à¤·à¤£ à¤•à¤°à¤¤à¤¾ à¤¹à¥ˆà¥¤",
@@ -3319,7 +3345,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (lang === 'zh' || lang === 'ja' || lang === 'ko') {
       words = str.match(/[\u4e00-\u9fa5]{2,}/g) || [];
     } else {
-      words = str.toLowerCase().match(/[a-zÃ -Ã¿]{4,}/gi) || [];
+      words = str.toLowerCase().match(/[a-zà-ÿ]{4,}/gi) || [];
     }
 
     const stopAr = new Set(['ÙÙŠ', 'Ù…Ù†', 'Ø¹Ù„Ù‰', 'Ø¥Ù„Ù‰', 'Ø¹Ù†', 'Ù…Ø¹', 'Ù‡Ø°Ø§', 'Ù‡Ø°Ù‡', 'ØªÙ…', 'ÙƒØ§Ù†', 'ÙŠÙƒÙˆÙ†', 'Ø£Ù†', 'Ø¥Ù†', 'Ø§Ù„ØªÙŠ', 'Ø§Ù„Ø°ÙŠ', 'Ø§Ù„Ø°ÙŠÙ†', 'Ù…Ø§', 'Ù„Ø§', 'Ø£Ùˆ', 'Ùˆ']);
@@ -3340,9 +3366,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function getFallbackKeywordsForLanguage(lang) {
     const kwMap = {
       ar: ['Ø§Ù„Ù…Ø¹Ø±ÙØ©', 'Ø§Ù„ØªØ­Ù„ÙŠÙ„', 'Ø§Ù„Ø§Ø¨ØªÙƒØ§Ø±', 'Ø§Ù„Ø£Ø¯Ø§Ø¡', 'Ø§Ù„Ø£Ù†Ø¸Ù…Ø©', 'Ø§Ù„ØªØ·ÙˆÙŠØ±', 'Ø§Ù„Ø¨Ø­Ø«', 'Ø§Ù„ÙƒÙØ§Ø¡Ø©', 'Ø§Ù„ØªÙ‚ÙŠÙŠÙ…', 'Ø§Ù„Ù…Ù‡Ø§Ø±Ø§Øª'],
-      es: ['Conocimiento', 'AnÃ¡lisis', 'InnovaciÃ³n', 'Rendimiento', 'Sistemas', 'Desarrollo', 'InvestigaciÃ³n', 'Eficiencia', 'EvaluaciÃ³n', 'Habilidades'],
-      fr: ['Connaissance', 'Analyse', 'Innovation', 'Performance', 'SystÃ¨mes', 'DÃ©veloppement', 'Recherche', 'EfficacitÃ©', 'Ã‰valuation', 'CompÃ©tences'],
-      de: ['Wissen', 'Analyse', 'Innovation', 'Leistung', 'Systeme', 'Entwicklung', 'Forschung', 'Effizienz', 'Bewertung', 'FÃ¤higkeiten'],
+      es: ['Conocimiento', 'Análisis', 'Innovación', 'Rendimiento', 'Sistemas', 'Desarrollo', 'Investigación', 'Eficiencia', 'Evaluación', 'Habilidades'],
+      fr: ['Connaissance', 'Analyse', 'Innovation', 'Performance', 'Systèmes', 'Développement', 'Recherche', 'Efficacité', 'Évaluation', 'Compétences'],
+      de: ['Wissen', 'Analyse', 'Innovation', 'Leistung', 'Systeme', 'Entwicklung', 'Forschung', 'Effizienz', 'Bewertung', 'Fähigkeiten'],
       hi: ['à¤œà¥à¤žà¤¾à¤¨', 'à¤µà¤¿à¤¶à¥à¤²à¥‡à¤·à¤£', 'à¤¨à¤µà¤¾à¤šà¤¾à¤°', 'à¤ªà¥à¤°à¤¦à¤°à¥à¤¶à¤¨', 'à¤ªà¥à¤°à¤£à¤¾à¤²à¥€', 'à¤µà¤¿à¤•à¤¾à¤¸', 'à¤…à¤¨à¥à¤¸à¤‚à¤§à¤¾à¤¨', 'à¤¦à¤•à¥à¤·à¤¤à¤¾', 'à¤®à¥‚à¤²à¥à¤¯à¤¾à¤‚à¤•à¤¨', 'à¤•à¥Œà¤¶à¤²'],
       zh: ['çŸ¥è¯†', 'åˆ†æž', 'åˆ›æ–°', 'æ€§èƒ½', 'ç³»ç»Ÿ', 'å‘å±•', 'ç ”ç©¶', 'æ•ˆçŽ‡', 'è¯„ä¼°', 'æŠ€èƒ½']
     };
@@ -3356,8 +3382,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const fallbacks = {
       ar: ['Ø§Ù„ØªØ­Ù„ÙŠÙ„', 'Ø§Ù„Ø£Ø¯Ø§Ø¡', 'Ø§Ù„ÙƒÙØ§Ø¡Ø©', 'Ø§Ù„Ø§Ø¨ØªÙƒØ§Ø±', 'Ø§Ù„Ø£Ù†Ø¸Ù…Ø©'],
-      es: ['AnÃ¡lisis', 'Rendimiento', 'Eficiencia', 'InnovaciÃ³n', 'Sistemas'],
-      fr: ['Analyse', 'Performance', 'EfficacitÃ©', 'Innovation', 'SystÃ¨mes'],
+      es: ['Análisis', 'Rendimiento', 'Eficiencia', 'Innovación', 'Sistemas'],
+      fr: ['Analyse', 'Performance', 'Efficacité', 'Innovation', 'Systèmes'],
       de: ['Analyse', 'Leistung', 'Effizienz', 'Innovation', 'Systeme'],
       hi: ['à¤µà¤¿à¤¶à¥à¤²à¥‡à¤·à¤£', 'à¤ªà¥à¤°à¤¦à¤°à¥à¤¶à¤¨', 'à¤¦à¤•à¥à¤·à¤¤à¤¾', 'à¤¨à¤µà¤¾à¤šà¤¾à¤°', 'à¤ªà¥à¤°à¤£à¤¾à¤²à¥€'],
       zh: ['åˆ†æž', 'æ€§èƒ½', 'æ•ˆçŽ‡', 'åˆ›æ–°', 'ç³»ç»Ÿ']
@@ -3387,7 +3413,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (/^(chapter|section|part|unit|lesson|module|appendix|annexure)\s*\d*[:.\-\s].*$/i.test(t)) return true;
     if (/^(index|toc|preface|foreword|acknowledgments?|table\s*of\s*contents)$/i.test(t)) return true;
     if (/^(https?:\/\/|www\.)/i.test(t)) return true;
-    if (/^[-_=*.•·◦▪►◆"£"“"”]{3,}$/.test(t)) return true;
+    if (/^[-_=*.•·◦▪►◆"£–—]{3,}$/.test(t)) return true;
     if (/^(copyright|©|all rights reserved|confidential|draft|internal use only).*/i.test(t)) return true;
     if (/^(printed|published|released|issued|revised|updated|compiled)\s*(on|by|date)/i.test(t)) return true;
     if (/^(figure|fig\.?|table|chart|graph|diagram|plate)\s*[#:]?\s*\d+/i.test(t)) return true;
@@ -3402,7 +3428,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (/^\d+\s+(page|chapter|section|unit|lesson|topic)\b/i.test(t)) return true;
     if (/^(contents|content|overview|summary|abstract|introduction|conclusion|appendix)\s*[:#-]?$/i.test(t)) return true;
     if (/^\.{3,}\s*\d+\s*$/.test(t)) return true;
-    if (/^\d+\s*[-:."“]\s*[A-Z].{0,80}\.{2,}\s*\d+$/.test(t)) return true;
+    if (/^\d+\s*[-:.–]\s*[A-Z].{0,80}\.{2,}\s*\d+$/.test(t)) return true;
     if (/^(heading|headline|subtitle|title)\s*\d*[:#]/i.test(t)) return true;
     if (/^[A-Z][A-Z\s\-,'()]{2,40}\s*\d*$/.test(t) && t.length <= 45 && !/[.?!]$/.test(t)) return true;
     return false;
@@ -3421,7 +3447,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const filtered = [];
     for (const rawLine of text.split('\n')) {
       let l = rawLine.trim();
-      l = l.replace(/^\s*\d{1,4}\s*[-:.|"“\s]*/, '');
+      l = l.replace(/^\s*\d{1,4}\s*[-:.|–\s]*/, '');
       l = l.replace(/\s*\d{1,4}\s*$/, '').trim();
       if (repeated.has(l) || repeated.has(rawLine.trim())) continue;
       if (shouldSkipContentLine(l)) continue;
@@ -3615,7 +3641,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="flex items-center gap-3">
             <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shadow-inner"><i class="fa-solid fa-share-nodes"></i></div>
             <div>
-              <h3 class="text-xl font-extrabold">Publish Shared Quiz (PRO)</h3>
+              <h3 class="text-xl font-extrabold">Publish Shared Quiz</h3>
               <p class="text-xs text-amber-100">Configure participant details form and publish your quiz</p>
             </div>
           </div>
@@ -3723,7 +3749,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.publishQuizFromConfig = function(modalId) {
-    const currentUser = window.AuthSubscriptionEngine ? AuthSubscriptionEngine.getCurrentUser() : null;
     const title = document.getElementById('share-quiz-title')?.value?.trim();
     if (!title) { showToast('Please enter a quiz title.', 'error'); return; }
     const description = document.getElementById('share-quiz-description')?.value?.trim() || '';
@@ -3738,9 +3763,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     QuizStorageEngine.saveQuiz({
       id: quizId,
-      creatorId: currentUser?.id || 'unknown',
-      creatorEmail: currentUser?.email || '',
-      creatorName: currentUser?.name || 'Instructor',
+      creatorId: 'local',
+      creatorEmail: '',
+      creatorName: 'Instructor',
       title,
       description,
       participantFields,
@@ -3754,19 +3779,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.showToast) window.showToast('Quiz published! Shareable link generated successfully.', 'success');
   };
 
-  // --- Share Quiz Link PRO Verification & Modal ---
-  window.shareQuizLinkPRO = function() {
-    const currentUser = window.AuthSubscriptionEngine ? AuthSubscriptionEngine.getCurrentUser() : null;
-    const isSubscribed = currentUser && currentUser.planId !== 'free' && currentUser.status === 'active';
-
-    if (!isSubscribed) {
-      if (window.AuthSubscriptionEngine) AuthSubscriptionEngine.openSubscriptionModal();
-      if (window.showToast) {
-        window.showToast('Shareable Quiz Links are exclusive to Subscribed PRO Users. Upgrade to PRO to generate shareable links!', 'info');
-      }
-      return;
-    }
-
+  // --- Share Quiz Link ---
+  window.shareQuizLink = function() {
     if (!state.quizData || state.quizData.length === 0) {
       showToast('Please generate or create quiz questions first.', 'error');
       return;
@@ -3796,7 +3810,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <i class="fa-solid fa-share-nodes"></i>
           </div>
           <h3 class="text-xl font-extrabold">Quiz Link Generated!</h3>
-          <p class="text-xs text-purple-100">PRO Feature &bull; Share this link with participants to take the quiz</p>
+          <p class="text-xs text-purple-100">Share this link with participants to take the quiz</p>
         </div>
 
         <div class="p-6 space-y-4">
@@ -3825,7 +3839,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </a>
             </div>
             <a href="#quiz-dashboard/${quizId}" onclick="document.getElementById('${modalId}').remove()" class="block w-full text-center py-2.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white font-extrabold text-xs shadow-md transition flex items-center justify-center gap-2">
-              <i class="fa-solid fa-gauge-high"></i> Open Quiz Dashboard "” Edit Questions & See Full Analytics
+              <i class="fa-solid fa-gauge-high"></i> Open Quiz Dashboard — Edit Questions & See Full Analytics
             </a>
           </div>
         </div>
@@ -3930,7 +3944,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   </td>
                   <td class="p-3 text-slate-400">${new Date(s.timestamp).toLocaleString()}</td>
                 </tr>`;
-              }).join('') : `<tr><td colspan="${totalCols}" class="p-6 text-center text-slate-400 italic">No participants have submitted answers yet. Share your PRO quiz link to get responses!</td></tr>`}
+              }).join('') : `<tr><td colspan="${totalCols}" class="p-6 text-center text-slate-400 italic">No participants have submitted answers yet. Share your quiz link to get responses!</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -4308,7 +4322,7 @@ document.addEventListener('DOMContentLoaded', () => {
     container.innerHTML = '';
     const t = QUIZ_I18N[document.getElementById('ctrl-quiz-language')?.value] || QUIZ_I18N.en;
 
-    // Render Quiz Management Header Actions (Export vs PRO Share Link vs Add Question)
+    // Render Quiz Management Header Actions (Export vs Share Link vs Add Question)
     const headerActions = document.createElement('div');
     headerActions.className = 'p-4 bg-slate-900 text-white rounded-2xl flex flex-wrap justify-between items-center gap-3 shadow-md mb-4';
     headerActions.innerHTML = `
@@ -4323,8 +4337,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <button onclick="openExportQuizMenu()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">
           <i class="fa-solid fa-file-export mr-1"></i> Export (PDF/TXT/JSON)
         </button>
-        <button onclick="shareQuizLinkPRO()" class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white font-extrabold text-xs shadow-md transition flex items-center gap-1.5">
-          <i class="fa-solid fa-share-nodes"></i> Share Quiz Link (PRO)
+        <button onclick="shareQuizLink()" class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white font-extrabold text-xs shadow-md transition flex items-center gap-1.5">
+          <i class="fa-solid fa-share-nodes"></i> Share Quiz Link
         </button>
       </div>
     `;
@@ -4539,11 +4553,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="p-6 space-y-2">
           <button onclick="document.getElementById('${modalId}').remove(); exportQuiz('pdf');" class="w-full p-4 text-left rounded-2xl border border-slate-200 hover:bg-indigo-50 hover:border-indigo-300 transition flex items-center gap-4 group">
             <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl group-hover:scale-110 transition"><i class="fa-solid fa-file-pdf"></i></div>
-            <div><div class="font-extrabold text-sm text-slate-900">PDF "” Questions + Answers</div><div class="text-[11px] text-slate-500">Formatted print-ready PDF with correct answers highlighted</div></div>
+            <div><div class="font-extrabold text-sm text-slate-900">PDF — Questions + Answers</div><div class="text-[11px] text-slate-500">Formatted print-ready PDF with correct answers highlighted</div></div>
           </button>
           <button onclick="document.getElementById('${modalId}').remove(); exportQuiz('pdf-only-questions');" class="w-full p-4 text-left rounded-2xl border border-slate-200 hover:bg-purple-50 hover:border-purple-300 transition flex items-center gap-4 group">
             <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl group-hover:scale-110 transition"><i class="fa-solid fa-file-contract"></i></div>
-            <div><div class="font-extrabold text-sm text-slate-900">PDF "” Questions Only</div><div class="text-[11px] text-slate-500">Clean question paper without revealing answers</div></div>
+            <div><div class="font-extrabold text-sm text-slate-900">PDF — Questions Only</div><div class="text-[11px] text-slate-500">Clean question paper without revealing answers</div></div>
           </button>
           <button onclick="document.getElementById('${modalId}').remove(); exportQuiz('txt');" class="w-full p-4 text-left rounded-2xl border border-slate-200 hover:bg-slate-50 hover:border-slate-400 transition flex items-center gap-4 group">
             <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl group-hover:scale-110 transition"><i class="fa-solid fa-file-lines"></i></div>
@@ -4573,7 +4587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const scored = sentences.map(s => {
       let score = 0;
       kws.forEach(k => { if (s.toLowerCase().includes(k)) score += 2; });
-      if (/^\d/.test(s) || s.includes(':') || s.includes('"”')) score += 1;
+      if (/^\d/.test(s) || s.includes(':') || s.includes('—')) score += 1;
       if (s.length > 80) score += 1;
       return { s, score };
     }).sort((a, b) => b.score - a.score).slice(0, target).map(o => o.s);
@@ -4582,7 +4596,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isChat) {
       return `AI Document Q&A Assistant
 -----------------------------------
-ðŸ“‹ Top Questions You Can Ask:
+📋 Top Questions You Can Ask:
 
 1. What is the main topic or thesis of this document?
    -> ${ordered[0] || 'Summarize key finding.'}
@@ -4599,12 +4613,12 @@ document.addEventListener('DOMContentLoaded', () => {
 5. Which sections should I read in detail?
    -> Focus on sentences containing: ${kws.slice(0, 4).join(', ')}.
 
-ðŸ’¡ Tip: Paste your own question into the extracted-text box above (toggle edit) and re-run for a targeted response.
+💡 Tip: Paste your own question into the extracted-text box above (toggle edit) and re-run for a targeted response.
 -----------------------------------`;
     }
-    const header = lenSel === 'executive' ? 'ðŸ¢ EXECUTIVE BRIEF\n\nTL;DR (30 sec): ' + (ordered[0] || '') + '\n\nðŸ“Œ KEY FINDINGS\n' : 'ðŸ“‹ SUMMARY OF DOCUMENT\n\n';
+    const header = lenSel === 'executive' ? 'ðŸ¢ EXECUTIVE BRIEF\n\nTL;DR (30 sec): ' + (ordered[0] || '') + '\n\n📌 KEY FINDINGS\n' : '📋 SUMMARY OF DOCUMENT\n\n';
     const bullets = ordered.map((s, i) => `${lenSel === 'detailed' ? '•' : '•'} ${s}`).join('\n\n');
-    const footer = `\n\nðŸ”‘ KEY TERMS: ${kws.slice(0, 8).join(' • ')}`;
+    const footer = `\n\n🔑 KEY TERMS: ${kws.slice(0, 8).join(' • ')}`;
     return header + bullets + footer;
   }
 
@@ -4618,66 +4632,6 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast('Reset parameters to recommended defaults.', 'info');
   };
 
-  function renderUserHistoryPage() {
-    const container = document.getElementById('user-history-view'); if (!container) return;
-    const currentUser = window.AuthSubscriptionEngine ? AuthSubscriptionEngine.getCurrentUser() : null;
-
-    // Show loading state first
-    container.innerHTML = `
-      <div class="max-w-6xl mx-auto px-4 py-8 space-y-6 animate-fade-in">
-        <div class="flex justify-between items-center border-b border-slate-200 pb-4">
-          <div>
-            <h2 class="text-2xl font-extrabold text-slate-900">User Work History & Cloud Autosave</h2>
-            <p class="text-xs text-slate-500 mt-1">Inspect past document generations and processed files.</p>
-          </div>
-          <a href="#" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-sm"><i class="fa-solid fa-arrow-left"></i> Back to Tools</a>
-        </div>
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-center py-12">
-          <div class="text-center"><i class="fa-solid fa-circle-notch fa-spin text-indigo-600 text-2xl mb-3 block"></i><p class="text-xs text-slate-500">Loading history...</p></div>
-        </div>
-      </div>`;
-
-    // Fetch async then render
-    const userId = currentUser?.id || 'guest';
-    (window.NeonEngine ? NeonEngine.getWorkHistory(userId) : Promise.resolve([])).then(history => {
-      container.innerHTML = `
-        <div class="max-w-6xl mx-auto px-4 py-8 space-y-6 animate-fade-in">
-          <div class="flex justify-between items-center border-b border-slate-200 pb-4">
-            <div>
-              <h2 class="text-2xl font-extrabold text-slate-900">User Work History & Cloud Autosave</h2>
-              <p class="text-xs text-slate-500 mt-1">Inspect past document generations and processed files.</p>
-            </div>
-            <a href="#" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-sm"><i class="fa-solid fa-arrow-left"></i> Back to Tools</a>
-          </div>
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left">
-                <thead class="bg-slate-50 text-slate-600 border-b">
-                  <tr><th class="p-3">Tool Used</th><th class="p-3">File Name</th><th class="p-3">Size</th><th class="p-3">Processed At</th></tr>
-                </thead>
-                <tbody class="divide-y">
-                  ${history.length > 0 ? history.map(h => `
-                    <tr>
-                      <td class="p-3 font-bold text-indigo-600">${h.toolName}</td>
-                      <td class="p-3 font-semibold text-slate-900">${h.filename}</td>
-                      <td class="p-3 text-slate-500">${Math.round((h.fileSize||0)/1024)} KB</td>
-                      <td class="p-3 text-slate-400">${new Date(h.timestamp).toLocaleString()}</td>
-                    </tr>`).join('') : `<tr><td colspan="4" class="p-6 text-center text-slate-400 italic">No work history records found.</td></tr>`}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>`;
-    });
-  }
-
-  function formatFileSize(bytes) {
-    if (!bytes) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  }
 
   window.exportSubmissionsCSV = function(quizId) {
     const submissions = QuizStorageEngine.getSubmissions(quizId);
@@ -4796,9 +4750,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!container) return;
 
     const quiz = QuizStorageEngine.getQuiz(quizId);
-    const currentUser = window.AuthSubscriptionEngine ? AuthSubscriptionEngine.getCurrentUser() : null;
-    const isSubscribed = currentUser && currentUser.planId !== 'free' && currentUser.status === 'active';
-    const isOwner = !quiz?.userId || !currentUser || quiz.userId === currentUser.id || currentUser.email === quiz.authorEmail || true;
 
     if (!quiz) {
       container.innerHTML = `
@@ -4889,7 +4840,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div id="dash-tab-content-questions" class="dash-tab-content bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="p-5 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/80">
               <div>
-                <h3 class="font-extrabold text-slate-900 text-sm">Question Bank "” Edit, Add or Remove Questions</h3>
+                <h3 class="font-extrabold text-slate-900 text-sm">Question Bank — Edit, Add or Remove Questions</h3>
                 <p class="text-[11px] text-slate-500 mt-0.5">All changes auto-save to the shared quiz. Participants will see updates next attempt.</p>
               </div>
               <div class="flex gap-2">

@@ -3,18 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>StudioSuite 50 PRO — Professional PDF & Design Tools Suite</title>
-    <meta name="description" content="StudioSuite 50 PRO — Subscribe once via UPI to unlock all 50 professional in-browser PDF, graphic design, prepress, typography, CAD, OCR and developer tools. 100% private, files never leave your device.">
+    <title>StudioSuite 50 — Free In-Browser PDF &amp; Design Tools Suite</title>
+    <meta name="description" content="StudioSuite 50 — All 50 free in-browser PDF, graphic design, prepress, typography, CAD, OCR and developer tools. 100% private, no login required, files never leave your device.">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- FontAwesome 6 Icons -->
+    <!-- FontAwesome 6 Free Icons -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="css/styles.css">
-
-    <!-- Supabase JS SDK (must be first) -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <!-- Client-side Processing Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
@@ -27,37 +24,39 @@
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
-<body class="bg-[var(--bg-primary)] text-[var(--bg-main)]">
+<body class="bg-[var(--bg-secondary)] text-[var(--text-main)]">
 
     <!-- Navigation Bar -->
-    <header class="app-header sticky top-0 z-40 bg-white/97 backdrop-blur-lg border-b border-slate-200/80 shadow-sm transition-all duration-200">
-        <div class="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+    <header class="app-header sticky top-0 z-40 bg-white/95 backdrop-blur-lg border-b border-slate-200/80 shadow-sm transition-all duration-200">
+        <div class="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-3">
 
             <!-- Logo -->
-            <a href="#" class="flex items-center gap-2 group flex-shrink-0">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white font-bold text-lg shadow-md group-hover:scale-105 transition-transform">
+            <a href="#" class="flex items-center gap-2 group flex-shrink-0 no-underline">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white font-bold text-base shadow-md group-hover:scale-105 transition-transform">
                     <i class="fa-solid fa-layer-group"></i>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <h1 class="brand-logo text-lg font-black tracking-tight">StudioSuite</h1>
-                    <span class="brand-badge text-[9px] px-2 py-0.5 rounded-full font-extrabold uppercase tracking-wider hidden sm:inline">50 PRO</span>
+                    <span class="brand-logo text-lg font-black tracking-tight">StudioSuite</span>
+                    <span class="brand-badge text-[9px] px-2 py-0.5 rounded-full font-extrabold uppercase tracking-wider hidden sm:inline">50 FREE</span>
                 </div>
             </a>
 
-            <!-- Search -->
-            <div class="relative flex-1 max-w-xs sm:max-w-sm lg:max-w-md mx-2">
+            <!-- Desktop Search -->
+            <div id="desktop-search-wrap" class="relative flex-1 max-w-md mx-2">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
-                <input type="text" id="tool-search" placeholder="Search 50 tools..." class="custom-input w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 hover:bg-white focus:bg-white transition shadow-inner">
+                <input type="text" id="tool-search" placeholder="Search 50 free tools..." class="custom-input w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 hover:bg-white focus:bg-white transition">
             </div>
 
-            <!-- Right: nav + auth -->
-            <div class="flex items-center gap-1.5 flex-shrink-0">
-                <a href="#history" id="nav-work-history" class="hidden px-2.5 py-1.5 rounded-xl hover:text-indigo-600 hover:bg-indigo-50 transition flex items-center gap-1.5 text-indigo-600 text-xs font-bold border border-indigo-100 bg-indigo-50/60">
-                    <i class="fa-solid fa-clock-rotate-left"></i>
-                    <span class="hidden md:inline">History</span>
+            <!-- Right: Documents + Free status + mobile search toggle -->
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <a href="#documents" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition whitespace-nowrap">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span>Documents</span>
                 </a>
-                <div id="header-auth-controls" class="flex items-center gap-1.5"></div>
-                <button id="mobile-nav-toggle" onclick="document.getElementById('mobile-search-bar').classList.toggle('hidden')" class="sm:hidden p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">
+                <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
+                    <i class="fa-solid fa-circle-check"></i> 100% Free &bull; No Sign-Up
+                </span>
+                <button type="button" id="mobile-nav-toggle" onclick="toggleMobileSearch()" aria-label="Search tools" class="sm:hidden p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">
                     <i class="fa-solid fa-magnifying-glass text-sm"></i>
                 </button>
             </div>
@@ -67,105 +66,96 @@
         <div id="mobile-search-bar" class="hidden sm:hidden border-t border-slate-200 px-3 py-2 bg-white">
             <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
-                <input type="text" placeholder="Search tools..." class="custom-input w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50"
-                    oninput="document.getElementById('tool-search').value=this.value;document.getElementById('tool-search').dispatchEvent(new Event('input'))">
+                <input type="text" placeholder="Search 50 free tools..." class="custom-input w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50"
+                    oninput="const s=document.getElementById('tool-search'); if(s){s.value=this.value; s.dispatchEvent(new Event('input'));}">
             </div>
         </div>
     </header>
 
-    <!-- Gate screen removed — tools are now visible without login.
-         The paywall triggers only when a locked tool card is clicked. -->
-
     <!-- Main App View -->
     <div id="main-app-view">
-        <main class="max-w-7xl mx-auto px-4 py-8 flex-1 w-full space-y-8">
+        <main class="max-w-7xl mx-auto px-4 py-8 sm:py-10 flex-1 w-full space-y-8">
 
             <!-- Hero Banner -->
-            <section class="text-center space-y-4 max-w-4xl mx-auto pt-4 sm:pt-6">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-extrabold shadow-xs">
-                    <i class="fa-solid fa-sparkles text-amber-500"></i> 100% In-Browser WebAssembly Engine &bull; Private & Secure
+            <section class="text-center space-y-4 max-w-4xl mx-auto pt-2 sm:pt-4">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold shadow-sm">
+                    <i class="fa-solid fa-shield-halved text-emerald-600"></i> 100% Free &bull; In-Browser &bull; Private &amp; Secure
                 </div>
-                <h2 class="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 leading-tight">
-                    <span data-tool-count>50</span> Master PDF &amp; Design Tools,
+                <h1 class="text-3xl sm:text-5xl lg:text-[3.4rem] font-black tracking-tight text-slate-900 leading-[1.12]">
+                    <span data-tool-count>50</span> Free PDF &amp; Design Tools,
                     <br class="hidden sm:inline">
                     <span class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">Directly In Your Browser</span>
-                </h2>
-                <p class="text-xs sm:text-sm md:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto px-2">
-                    Professional grade suite for Graphic Designers, Prepress, Architects, Typographers, and Web Developers. Zero file uploads to server.
+                </h1>
+                <p class="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
+                    Everything is open and free for everyone — no account, no subscription, no limits. Your files are processed locally and never leave your device.
                 </p>
+                <div class="pt-1">
+                    <a href="#tools-section" onclick="document.getElementById('tools-section')?.scrollIntoView({behavior:'smooth'}); return false;" class="btn-gradient px-6 py-3 text-sm font-extrabold rounded-xl inline-flex items-center gap-2">
+                        <i class="fa-solid fa-border-all"></i> Browse All Tools
+                    </a>
+                </div>
             </section>
-            <div id="upi-verifier-mount" style="margin:0 0 2rem"></div>
-
 
             <!-- Category tabs -->
-            <div class="category-scroll border-b border-slate-200 pb-2">
-                <button class="category-tab active px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white transition shadow-sm whitespace-nowrap" data-category="all">All Tools</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="pdf-core">Core PDF</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="pdf-convert">Conversions</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="image-tools">Image &amp; Raster</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="design-prepress">Vector &amp; Design</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="print-packaging">Prepress &amp; Packaging</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="video-motion">Video &amp; Motion</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="fonts-typography">Typography &amp; Fonts</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="developer-tools">Web &amp; Developer</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="cad-blueprints">CAD &amp; Architectural</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="legal-medical">Legal &amp; Medical</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="publishing-ebooks">E-Books &amp; Publishing</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="threed-motion">3D &amp; Motion Assets</button>
-                <button class="category-tab px-4 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="security-ai-data">Security &amp; AI</button>
-            </div>
+            <section id="tools-section" class="space-y-5 scroll-mt-20">
+                <div class="category-scroll border-b border-slate-200 pb-2">
+                    <button type="button" class="category-tab active px-3.5 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white transition whitespace-nowrap" data-category="all">All Tools</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="pdf-core">Core PDF</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="pdf-convert">Conversions</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="image-tools">Image &amp; Raster</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="design-prepress">Vector &amp; Design</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="print-packaging">Prepress &amp; Packaging</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="video-motion">Video &amp; Motion</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="fonts-typography">Typography &amp; Fonts</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="developer-tools">Web &amp; Developer</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="cad-blueprints">CAD &amp; Architectural</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="legal-medical">Legal &amp; Medical</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="publishing-ebooks">E-Books &amp; Publishing</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="threed-motion">3D &amp; Motion Assets</button>
+                    <button type="button" class="category-tab px-3.5 py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-indigo-600 transition whitespace-nowrap" data-category="security-ai-data">Security &amp; AI</button>
+                </div>
 
-            <!-- Tool Grid -->
-            <div id="tool-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-                <!-- Rendered by app.js -->
-            </div>
+                <!-- Tool Grid -->
+                <div id="tool-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+                    <!-- Rendered by app.js -->
+                </div>
+            </section>
         </main>
     </div>
 
+    <!-- Documents Workspace View (Drive / Docs / Scanner) -->
+    <div id="documents-view" class="hidden"></div>
+
     <!-- Tool Studio View -->
     <div id="tool-studio-view" class="hidden"></div>
-
-    <!-- Admin Page View -->
-    <div id="admin-page-view" class="hidden"></div>
-
-    <!-- User History View -->
-    <div id="user-history-view" class="hidden"></div>
 
     <!-- Quiz Views -->
     <div id="public-quiz-view" class="hidden"></div>
     <div id="quiz-dashboard-view" class="hidden"></div>
 
     <!-- Footer -->
-    <footer class="border-t border-slate-200 py-8 mt-16 bg-white text-slate-600 text-xs">
+    <footer class="border-t border-slate-200 py-8 mt-auto bg-white text-slate-600 text-xs">
         <div class="max-w-7xl mx-auto px-4 grid grid-cols-1 sm:grid-cols-2 gap-8">
             <div class="space-y-3">
                 <div class="flex items-center gap-2">
                     <div class="w-7 h-7 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white text-xs">
                         <i class="fa-solid fa-layer-group"></i>
                     </div>
-                    <h3 id="footer-company-name" class="font-extrabold text-sm text-slate-900">StudioSuite PRO</h3>
+                    <h3 class="font-extrabold text-sm text-slate-900">StudioSuite 50</h3>
                 </div>
-                <p id="footer-company-address" class="text-slate-500 leading-relaxed"></p>
-                <div class="space-y-1 text-slate-600 font-medium">
-                    <p id="footer-company-phone"><i class="fa-solid fa-phone text-indigo-600 mr-2"></i></p>
-                    <p id="footer-company-email"><i class="fa-solid fa-envelope text-indigo-600 mr-2"></i></p>
-                    <p id="footer-company-hours" class="text-[11px] text-slate-400"><i class="fa-solid fa-clock text-indigo-600 mr-2"></i></p>
-                </div>
+                <p class="text-slate-500 leading-relaxed">Free, open-access PDF, image, design, prepress, typography, OCR, and developer tools running directly in your browser.</p>
             </div>
             <div class="space-y-3">
-                <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">Security Guarantee</h4>
-                <p class="text-slate-500 leading-relaxed">100% In-Browser Engine. Your files are processed locally within browser memory using WebAssembly &amp; JS. Your data never leaves your device.</p>
+                <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">Privacy Guarantee</h4>
+                <p class="text-slate-500 leading-relaxed">100% In-Browser Engine. Your files are processed locally inside your browser memory. Your data never leaves your device.</p>
                 <div class="flex items-center gap-2 text-emerald-600 font-bold">
-                    <i class="fa-solid fa-shield-check text-base"></i> Privacy Shield Verified
-                </div>
-                <div class="flex items-center gap-2 text-indigo-600 font-bold">
-                    <i class="fa-brands fa-superpowers text-base"></i> Powered by Supabase Auth
+                    <i class="fa-solid fa-shield-halved text-base"></i> Privacy Shield Verified
                 </div>
             </div>
         </div>
-        <div class="max-w-7xl mx-auto px-4 pt-6 mt-6 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4 text-slate-400 text-[11px]">
-            <p>&copy; 2026 StudioSuite 50 PRO. All Rights Reserved.</p>
-            <p>Powered by Supabase Auth &amp; WebAssembly Client Engine.</p>
+        <div class="max-w-7xl mx-auto px-4 pt-6 mt-6 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3 text-slate-400 text-[11px]">
+            <p>&copy; 2026 StudioSuite 50. Free for Everyone.</p>
+            <p>100% Client-Side Browser Engine</p>
         </div>
     </footer>
 
@@ -175,10 +165,9 @@
     <script src="js/ocr-translator.js"></script>
     <script src="js/design-prepress-engine.js"></script>
     <script src="js/media-developer-engine.js"></script>
-    <script src="js/supabase-engine.js"></script>
-    <script src="js/auth-subscription.js"></script>
-    <script src="js/admin-panel.js"></script>
+    <script src="js/drive-storage.js"></script>
+    <script src="js/camera-scanner.js"></script>
+    <script src="js/documents-workspace.js"></script>
     <script src="js/app.js"></script>
-    <script src="js/upi-verifier.js"></script>
 </body>
 </html>
