@@ -1,16 +1,15 @@
 /**
- * StudioSuite 50 — Smart Camera Document Scanner & Perspective Crop/Filter Editor
+ * StudioSuite 50 — Smart Camera Document Scanner & Manual Crop/Filter Editor
  * 100% client-side, zero paid APIs, no login.
  *
  * Features
  *  - Rear camera by default, full resolution, correct (non-stretched) aspect ratio
- *  - Real-time document edge/quadrilateral detection (grayscale -> blur -> Sobel -> quad fit)
- *  - Glowing translucent outline overlay drawn over the detected paper borders
- *  - Auto capture: locks when stable & aligned, 3..2..1 countdown + haptic feedback
+ *  - Static alignment grid overlay in the live viewport (rule-of-thirds + document frame)
  *  - Robust permission/error handling (friendly messages, Retry, front/back switch, non-HTTPS notice)
  *  - Capture button disabled until a live stream is actually running
  *  - Tap-to-focus (best effort) and flash/torch toggle (when supported)
- *  - Draggable 4-corner crop handles + true 4-point homography perspective warp (deskew)
+ *  - Frame-stability based auto-capture (3..2..1 countdown + haptics) — never auto-crops
+ *  - Manual rectangular crop: drag edges/corners, move the box, grid guides, confirm & apply
  *  - Filters: Original, Magic Color, Grayscale, B&W (Document) with live preview
  *  - Rotate 90°, retake, add page, reorder / delete pages (multi-page session)
  *  - Export multi-page PDF (jsPDF) or JPG, download, and save into the Documents workspace
@@ -18,9 +17,9 @@
 (function () {
   'use strict';
 
-  const AUTO_CAPTURE_DELAY = 3000;   // ms of stability before auto-capture (3-2-1)
-  const MOVE_TOLERANCE = 0.028;      // normalized corner movement tolerance
-  const DETECT_INTERVAL = 70;        // ms throttle between edge-detection passes
+  const AUTO_CAPTURE_DELAY = 3000;   // ms of frame stability before auto-capture (3-2-1)
+  const STABLE_FRAME_DIFF = 4.0;     // avg per-channel luma delta below which the frame is "stable"
+  const DETECT_INTERVAL = 70;        // ms throttle between overlay / stability passes
   const DEFAULT_FILTER = 'magic';    // scanner-friendly default
 
   const FILTERS = [
@@ -30,268 +29,44 @@
     { id: 'bw', label: 'B&W', icon: 'fa-barcode' }
   ];
 
-  // ── Geometry & Linear Algebra Helpers ───────────────────────────────────────
+  // ── Manual crop helpers ─────────────────────────────────────────────────────
 
-  function dist(a, b) {
-    return Math.hypot(a.x - b.x, a.y - b.y);
-  }
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-  function orderQuadPoints(pts) {
-    // Returns [tl, tr, br, bl]
-    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-    const sorted = [...pts].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
-    let tlIdx = 0;
-    let bestSum = Infinity;
-    for (let i = 0; i < sorted.length; i++) {
-      const sum = sorted[i].x + sorted[i].y;
-      if (sum < bestSum) { bestSum = sum; tlIdx = i; }
-    }
-    const out = [];
-    for (let i = 0; i < 4; i++) out.push(sorted[(tlIdx + i) % 4]);
+  // Crops a normalized rectangle (0..1) out of a source canvas at native resolution.
+  function cropCanvasRect(sourceCanvas, rect) {
+    const sw = sourceCanvas.width;
+    const sh = sourceCanvas.height;
+    const x = Math.max(0, Math.min(sw - 1, Math.round(clamp01(rect.x) * sw)));
+    const y = Math.max(0, Math.min(sh - 1, Math.round(clamp01(rect.y) * sh)));
+    const w = Math.max(1, Math.min(sw - x, Math.round(clamp01(rect.w) * sw)));
+    const h = Math.max(1, Math.min(sh - y, Math.round(clamp01(rect.h) * sh)));
+
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    out.getContext('2d').drawImage(sourceCanvas, x, y, w, h, 0, 0, w, h);
     return out;
   }
 
-  function quadArea(q) {
-    let sum = 0;
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      sum += q[i].x * q[j].y - q[j].x * q[i].y;
+  // Applies a normalized drag delta to a crop rectangle and keeps it valid.
+  // mode: 'move' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'se' | 'sw'
+  function resizeCropRect(start, mode, dx, dy) {
+    const MIN = 0.06;
+    if (mode === 'move') {
+      return {
+        x: Math.max(0, Math.min(Math.max(0, 1 - start.w), start.x + dx)),
+        y: Math.max(0, Math.min(Math.max(0, 1 - start.h), start.y + dy)),
+        w: start.w,
+        h: start.h
+      };
     }
-    return Math.abs(sum) / 2;
-  }
-
-  function solveLinearSystem(A, b) {
-    // Gaussian elimination with partial pivoting for an 8x8 homography system
-    const n = b.length;
-    const M = A.map((row, i) => [...row, b[i]]);
-    for (let col = 0; col < n; col++) {
-      let maxRow = col;
-      for (let r = col + 1; r < n; r++) {
-        if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
-      }
-      if (Math.abs(M[maxRow][col]) < 1e-12) return null;
-      [M[col], M[maxRow]] = [M[maxRow], M[col]];
-      const pivot = M[col][col];
-      for (let c = col; c <= n; c++) M[col][c] /= pivot;
-      for (let r = 0; r < n; r++) {
-        if (r === col) continue;
-        const factor = M[r][col];
-        for (let c = col; c <= n; c++) M[r][c] -= factor * M[col][c];
-      }
-    }
-    return M.map(row => row[n]);
-  }
-
-  function computeHomography(src, dst) {
-    // Maps dst (u,v) -> src (x,y) for inverse warping (no holes)
-    const A = [];
-    const b = [];
-    for (let i = 0; i < 4; i++) {
-      const u = dst[i].x, v = dst[i].y;
-      const x = src[i].x, y = src[i].y;
-      A.push([u, v, 1, 0, 0, 0, -x * u, -x * v]);
-      b.push(x);
-      A.push([0, 0, 0, u, v, 1, -y * u, -y * v]);
-      b.push(y);
-    }
-    const h = solveLinearSystem(A, b);
-    if (!h) return null;
-    return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
-  }
-
-  function perspectiveWarpCanvas(sourceCanvas, corners, maxOutputDim = 1800) {
-    const ordered = orderQuadPoints(corners);
-    const [tl, tr, br, bl] = ordered;
-
-    const wTop = dist(tl, tr);
-    const wBot = dist(bl, br);
-    const hLeft = dist(tl, bl);
-    const hRight = dist(tr, br);
-
-    let outW = Math.max(10, Math.round(Math.max(wTop, wBot)));
-    let outH = Math.max(10, Math.round(Math.max(hLeft, hRight)));
-
-    const scaleDown = Math.min(1, maxOutputDim / Math.max(outW, outH));
-    outW = Math.max(10, Math.round(outW * scaleDown));
-    outH = Math.max(10, Math.round(outH * scaleDown));
-
-    const dstCorners = [
-      { x: 0, y: 0 },
-      { x: outW - 1, y: 0 },
-      { x: outW - 1, y: outH - 1 },
-      { x: 0, y: outH - 1 }
-    ];
-
-    const H = computeHomography(ordered, dstCorners);
-    const outCanvas = document.createElement('canvas');
-    outCanvas.width = outW;
-    outCanvas.height = outH;
-    const outCtx = outCanvas.getContext('2d');
-
-    if (!H) {
-      outCtx.drawImage(sourceCanvas, 0, 0, outW, outH);
-      return outCanvas;
-    }
-
-    const srcCtx = sourceCanvas.getContext('2d');
-    const sw = sourceCanvas.width;
-    const sh = sourceCanvas.height;
-    const srcData = srcCtx.getImageData(0, 0, sw, sh).data;
-    const outImg = outCtx.createImageData(outW, outH);
-    const dstData = outImg.data;
-
-    const h0 = H[0], h1 = H[1], h2 = H[2];
-    const h3 = H[3], h4 = H[4], h5 = H[5];
-    const h6 = H[6], h7 = H[7];
-
-    for (let y = 0; y < outH; y++) {
-      for (let x = 0; x < outW; x++) {
-        const denom = h6 * x + h7 * y + 1;
-        const sx = (h0 * x + h1 * y + h2) / denom;
-        const sy = (h3 * x + h4 * y + h5) / denom;
-        const di = (y * outW + x) * 4;
-
-        if (sx >= 0 && sx < sw - 1 && sy >= 0 && sy < sh - 1) {
-          const x0 = sx | 0;
-          const y0 = sy | 0;
-          const dx = sx - x0;
-          const dy = sy - y0;
-          const idx00 = (y0 * sw + x0) * 4;
-          const idx10 = idx00 + 4;
-          const idx01 = idx00 + sw * 4;
-          const idx11 = idx01 + 4;
-
-          const w00 = (1 - dx) * (1 - dy);
-          const w10 = dx * (1 - dy);
-          const w01 = (1 - dx) * dy;
-          const w11 = dx * dy;
-
-          dstData[di]     = (srcData[idx00] * w00 + srcData[idx10] * w10 + srcData[idx01] * w01 + srcData[idx11] * w11) | 0;
-          dstData[di + 1] = (srcData[idx00 + 1] * w00 + srcData[idx10 + 1] * w10 + srcData[idx01 + 1] * w01 + srcData[idx11 + 1] * w11) | 0;
-          dstData[di + 2] = (srcData[idx00 + 2] * w00 + srcData[idx10 + 2] * w10 + srcData[idx01 + 2] * w01 + srcData[idx11 + 2] * w11) | 0;
-          dstData[di + 3] = 255;
-        } else {
-          dstData[di] = 255;
-          dstData[di + 1] = 255;
-          dstData[di + 2] = 255;
-          dstData[di + 3] = 255;
-        }
-      }
-    }
-
-    outCtx.putImageData(outImg, 0, 0);
-    return outCanvas;
-  }
-
-  // ── Document Border Detector (Grayscale -> Blur -> Sobel -> Quad Fit) ───────
-
-  function detectDocumentQuad(srcCanvasOrVideo, targetW = 220) {
-    const srcW = srcCanvasOrVideo.videoWidth || srcCanvasOrVideo.width;
-    const srcH = srcCanvasOrVideo.videoHeight || srcCanvasOrVideo.height;
-    if (!srcW || !srcH) return null;
-
-    const scale = targetW / srcW;
-    const w = Math.max(40, Math.round(srcW * scale));
-    const h = Math.max(40, Math.round(srcH * scale));
-
-    const off = detectDocumentQuad._off || (detectDocumentQuad._off = document.createElement('canvas'));
-    off.width = w;
-    off.height = h;
-    const ctx = off.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(srcCanvasOrVideo, 0, 0, w, h);
-
-    const img = ctx.getImageData(0, 0, w, h).data;
-    const gray = new Float32Array(w * h);
-    for (let i = 0, p = 0; i < img.length; i += 4, p++) {
-      gray[p] = 0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2];
-    }
-
-    // 3x3 Gaussian blur
-    const blur = new Float32Array(w * h);
-    for (let y = 1; y < h - 1; y++) {
-      const row = y * w;
-      for (let x = 1; x < w - 1; x++) {
-        const i = row + x;
-        blur[i] = (
-          gray[i - w - 1] + 2 * gray[i - w] + gray[i - w + 1] +
-          2 * gray[i - 1] + 4 * gray[i] + 2 * gray[i + 1] +
-          gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1]
-        ) * 0.0625;
-      }
-    }
-
-    // Sobel edge magnitude
-    const mag = new Float32Array(w * h);
-    let sumMag = 0;
-    let countMag = 0;
-    for (let y = 2; y < h - 2; y++) {
-      const row = y * w;
-      for (let x = 2; x < w - 2; x++) {
-        const i = row + x;
-        const gx = -blur[i - w - 1] + blur[i - w + 1] - 2 * blur[i - 1] + 2 * blur[i + 1] - blur[i + w - 1] + blur[i + w + 1];
-        const gy = -blur[i - w - 1] - 2 * blur[i - w] - blur[i - w + 1] + blur[i + w - 1] + 2 * blur[i + w] + blur[i + w + 1];
-        const m = Math.hypot(gx, gy);
-        mag[i] = m;
-        if (m > 20) { sumMag += m; countMag++; }
-      }
-    }
-
-    const adaptiveThresh = countMag > 0 ? Math.max(45, Math.min(130, (sumMag / countMag) * 1.15)) : 65;
-
-    const edgeMargin = 4;
-    const pts = [];
-    let edgePoints = 0;
-    for (let y = edgeMargin; y < h - edgeMargin; y += 2) {
-      const row = y * w;
-      for (let x = edgeMargin; x < w - edgeMargin; x += 2) {
-        if (mag[row + x] >= adaptiveThresh) {
-          edgePoints++;
-          pts.push({ x, y });
-        }
-      }
-    }
-
-    if (edgePoints < 40) return null;
-
-    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-
-    const candidatesTL = [], candidatesTR = [], candidatesBR = [], candidatesBL = [];
-    for (const p of pts) {
-      if (p.x <= cx && p.y <= cy) candidatesTL.push(p);
-      else if (p.x > cx && p.y <= cy) candidatesTR.push(p);
-      else if (p.x > cx && p.y > cy) candidatesBR.push(p);
-      else candidatesBL.push(p);
-    }
-
-    if (candidatesTL.length < 4 || candidatesTR.length < 4 || candidatesBR.length < 4 || candidatesBL.length < 4) {
-      return null;
-    }
-
-    function pickCorner(list, scoreFn) {
-      list.sort((a, b) => scoreFn(b) - scoreFn(a));
-      const take = Math.min(3, list.length);
-      let sx = 0, sy = 0;
-      for (let i = 0; i < take; i++) { sx += list[i].x; sy += list[i].y; }
-      return { x: sx / take, y: sy / take };
-    }
-
-    const tl = pickCorner(candidatesTL, p => -(p.x + p.y));
-    const tr = pickCorner(candidatesTR, p => p.x - p.y);
-    const br = pickCorner(candidatesBR, p => p.x + p.y);
-    const bl = pickCorner(candidatesBL, p => p.y - p.x);
-
-    const quad = [tl, tr, br, bl];
-    const area = quadArea(quad);
-    const frameArea = w * h;
-
-    if (area < frameArea * 0.10 || area > frameArea * 0.96) return null;
-
-    return quad.map(p => ({
-      x: Math.max(0, Math.min(srcW, p.x / scale)),
-      y: Math.max(0, Math.min(srcH, p.y / scale))
-    }));
+    let l = start.x, t = start.y, r = start.x + start.w, b = start.y + start.h;
+    if (mode.indexOf('w') !== -1) l = Math.max(0, Math.min(r - MIN, l + dx));
+    if (mode.indexOf('e') !== -1) r = Math.min(1, Math.max(l + MIN, r + dx));
+    if (mode.indexOf('n') !== -1) t = Math.max(0, Math.min(b - MIN, t + dy));
+    if (mode.indexOf('s') !== -1) b = Math.min(1, Math.max(t + MIN, b + dy));
+    return { x: l, y: t, w: r - l, h: b - t };
   }
 
   // ── Image Enhancement Filters ───────────────────────────────────────────────
@@ -437,16 +212,17 @@
     _stream: null,
     _rafId: null,
     _videoTrack: null,
+    _sampleCanvas: null,
     _cameraState: 'idle',      // idle | starting | ready | blocked
     _facingMode: 'environment',
     _torchOn: false,
     _torchSupported: false,
     _autoCapture: true,
-    _smoothedQuad: null,
+    _prevFrame: null,
     _stableSince: null,
     _lastDetectTs: 0,
     _lastCountNum: 0,
-    _pages: [],                // [{ rawDataUrl, corners, filter, rotation, processedDataUrl }]
+    _pages: [],                // [{ rawDataUrl, cropRect, filter, rotation, processedDataUrl }]
     _editingIdx: -1,
     _targetFolderId: null,
     _onSaved: null,
@@ -457,7 +233,7 @@
       this._onSaved = onSaved;
       this._pages = [];
       this._editingIdx = -1;
-      this._smoothedQuad = null;
+      this._prevFrame = null;
       this._stableSince = null;
       this._lastDetectTs = 0;
       this._lastCountNum = 0;
@@ -550,7 +326,7 @@
 
     _showCameraMode() {
       if (!this._overlay) return;
-      this._smoothedQuad = null;
+      this._prevFrame = null;
       this._stableSince = null;
       this._lastDetectTs = 0;
       this._lastCountNum = 0;
@@ -660,6 +436,7 @@
       on('sc-auto-toggle', 'click', () => {
         this._autoCapture = !this._autoCapture;
         this._stableSince = null;
+        this._prevFrame = null;
         this._hideCountdown();
         this._updateAutoToggle();
         if (!this._autoCapture) this._setStatus('Auto capture off — tap the shutter to capture', 'info');
@@ -782,7 +559,7 @@
       if (state === 'ready') {
         if (fallback) fallback.classList.add('hidden');
         this._setCaptureEnabled(true);
-        this._setStatus(this._autoCapture ? 'Ready — align the document in the frame' : 'Ready — tap the shutter to capture', 'ok');
+        this._setStatus(this._autoCapture ? 'Ready — align the document inside the grid' : 'Ready — tap the shutter to capture', 'ok');
         return;
       }
 
@@ -846,7 +623,7 @@
               canvas.width = rect.width;
               canvas.height = rect.height;
             }
-            this._processDetection(video, canvas, ts);
+            this._updateLiveOverlay(video, canvas, ts);
           }
         }
         this._rafId = requestAnimationFrame(loop);
@@ -854,100 +631,108 @@
       this._rafId = requestAnimationFrame(loop);
     },
 
-    _processDetection(video, canvas, ts) {
+    // Draws the static alignment grid and (optionally) drives frame-stability auto-capture.
+    _updateLiveOverlay(video, canvas, ts) {
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      this._drawAlignmentGrid(ctx, canvas.width, canvas.height);
 
-      const detected = detectDocumentQuad(video, 200);
-
-      if (!detected) {
-        this._smoothedQuad = null;
+      if (!this._autoCapture) {
         this._stableSince = null;
-        this._lastCountNum = 0;
         this._hideCountdown();
-        this._setStatus('Align the document inside the frame', 'info');
         return;
       }
 
-      const ordered = orderQuadPoints(detected);
+      const stable = this._checkFrameStability(video);
+      if (stable) {
+        if (!this._stableSince) this._stableSince = ts;
+        const elapsed = ts - this._stableSince;
 
-      if (!this._smoothedQuad) {
-        this._smoothedQuad = ordered;
-      } else {
-        let maxMove = 0;
-        const prev = this._smoothedQuad;
-        this._smoothedQuad = prev.map((p, i) => {
-          const m = dist(p, ordered[i]);
-          if (m > maxMove) maxMove = m;
-          return { x: p.x + (ordered[i].x - p.x) * 0.35, y: p.y + (ordered[i].y - p.y) * 0.35 };
-        });
-
-        const normMove = maxMove / Math.max(1, video.videoWidth);
-        const stable = normMove < MOVE_TOLERANCE;
-
-        if (this._autoCapture && stable) {
-          if (!this._stableSince) this._stableSince = ts;
-          const elapsed = ts - this._stableSince;
-
-          if (elapsed >= AUTO_CAPTURE_DELAY) {
-            this._stableSince = null;
-            this._hideCountdown();
-            this._lastCountNum = 0;
-            this._vibrate([45, 35, 70]);
-            this._captureFromVideo();
-            return;
-          }
-
-          const n = Math.max(1, Math.ceil((AUTO_CAPTURE_DELAY - elapsed) / 1000));
-          if (n !== this._lastCountNum) {
-            this._lastCountNum = n;
-            this._vibrate(25);
-          }
-          this._showCountdown(n);
-          this._setStatus(`Hold steady — capturing in ${n}…`, 'warn');
-        } else {
+        if (elapsed >= AUTO_CAPTURE_DELAY) {
           this._stableSince = null;
-          this._lastCountNum = 0;
           this._hideCountdown();
-          this._setStatus(
-            this._autoCapture ? 'Document detected — hold steady' : 'Document detected — tap the shutter',
-            'ok'
-          );
+          this._lastCountNum = 0;
+          this._vibrate([45, 35, 70]);
+          this._captureFromVideo();
+          return;
         }
+
+        const n = Math.max(1, Math.ceil((AUTO_CAPTURE_DELAY - elapsed) / 1000));
+        if (n !== this._lastCountNum) {
+          this._lastCountNum = n;
+          this._vibrate(25);
+        }
+        this._showCountdown(n);
+        this._setStatus(`Hold steady — capturing in ${n}…`, 'warn');
+      } else {
+        this._stableSince = null;
+        this._lastCountNum = 0;
+        this._hideCountdown();
+        this._setStatus('Align the document inside the grid', 'info');
+      }
+    },
+
+    // Static rule-of-thirds grid + document alignment frame (resolution independent).
+    _drawAlignmentGrid(ctx, w, h) {
+      if (!w || !h) return;
+      ctx.save();
+
+      // Rule-of-thirds grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 2; i++) {
+        const gx = (w * i) / 3;
+        const gy = (h * i) / 3;
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
       }
 
-      // Map normalized video coords -> letterboxed canvas coords (object-contain)
-      const vw = video.videoWidth, vh = video.videoHeight;
-      const scale = Math.min(canvas.width / vw, canvas.height / vh);
-      const offX = (canvas.width - vw * scale) / 2;
-      const offY = (canvas.height - vh * scale) / 2;
-      const mapped = this._smoothedQuad.map(p => ({ x: offX + p.x * scale, y: offY + p.y * scale }));
+      // Document alignment frame
+      const m = Math.min(w, h) * 0.07;
+      ctx.strokeStyle = 'rgba(34,211,238,0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 9]);
+      ctx.strokeRect(m, m, w - m * 2, h - m * 2);
 
-      const stableNow = !!this._stableSince || this._stableSince === 0;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(mapped[0].x, mapped[0].y);
-      for (let i = 1; i < 4; i++) ctx.lineTo(mapped[i].x, mapped[i].y);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
-      ctx.fill();
+      // Corner brackets
+      ctx.setLineDash([]);
       ctx.lineWidth = 3;
-      ctx.strokeStyle = stableNow ? '#34d399' : '#22d3ee';
-      ctx.shadowColor = stableNow ? '#34d399' : '#22d3ee';
-      ctx.shadowBlur = 14;
-      ctx.stroke();
-
-      ctx.shadowBlur = 8;
-      ctx.fillStyle = '#ffffff';
-      mapped.forEach(pt => {
+      ctx.strokeStyle = '#22d3ee';
+      const b = Math.min(w, h) * 0.08;
+      [
+        [m, m, 1, 1], [w - m, m, -1, 1], [w - m, h - m, -1, -1], [m, h - m, 1, -1]
+      ].forEach(([cx, cy, sx, sy]) => {
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.moveTo(cx + sx * b, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy + sy * b);
         ctx.stroke();
       });
+
       ctx.restore();
+    },
+
+    // Compares the current downscaled frame to the previous one.
+    _checkFrameStability(video) {
+      const w = 48, h = 36;
+      const c = this._sampleCanvas || (this._sampleCanvas = document.createElement('canvas'));
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+
+      let diff = 255;
+      const prev = this._prevFrame;
+      if (prev && prev.length === data.length) {
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          sum += Math.abs(data[i] - prev[i]) + Math.abs(data[i + 1] - prev[i + 1]) + Math.abs(data[i + 2] - prev[i + 2]);
+        }
+        diff = sum / (data.length * 0.75);
+      }
+      this._prevFrame = data;
+      return diff < STABLE_FRAME_DIFF;
     },
 
     _showCountdown(n) {
@@ -975,17 +760,14 @@
       cap.getContext('2d').drawImage(video, 0, 0, cap.width, cap.height);
 
       const rawDataUrl = cap.toDataURL('image/jpeg', 0.94);
-      const detected = this._smoothedQuad || detectDocumentQuad(cap, 220);
-      const corners = detected
-        ? detected.map(p => ({ x: p.x / cap.width, y: p.y / cap.height }))
-        : [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 }];
 
       this._vibrate(40);
       this._stopStream();
       this._cameraState = 'idle';
+      // No auto crop selection — the whole frame is kept and the user crops manually.
       this._pages.push({
         rawDataUrl,
-        corners,
+        cropRect: { x: 0, y: 0, w: 1, h: 1 },
         filter: DEFAULT_FILTER,
         rotation: 0,
         processedDataUrl: null
@@ -1015,14 +797,9 @@
             tmp.height = Math.max(1, Math.round(img.height * s));
             tmp.getContext('2d').drawImage(img, 0, 0, tmp.width, tmp.height);
 
-            const detected = detectDocumentQuad(tmp, 220);
-            const corners = detected
-              ? detected.map(p => ({ x: p.x / tmp.width, y: p.y / tmp.height }))
-              : [{ x: 0.06, y: 0.06 }, { x: 0.94, y: 0.06 }, { x: 0.94, y: 0.94 }, { x: 0.06, y: 0.94 }];
-
             this._pages.push({
               rawDataUrl: tmp.toDataURL('image/jpeg', 0.94),
-              corners,
+              cropRect: { x: 0, y: 0, w: 1, h: 1 },
               filter: DEFAULT_FILTER,
               rotation: 0,
               processedDataUrl: null
@@ -1049,7 +826,7 @@
       });
     },
 
-    // ── MODE 2: Crop Handles, Perspective Warp, Filters & Multi-Page ──────────
+    // ── MODE 2: Manual Crop, Filters & Multi-Page ─────────────────────────────
 
     _renderProcessedPage(pageObj) {
       return new Promise((resolve) => {
@@ -1060,12 +837,12 @@
           src.height = img.height;
           src.getContext('2d').drawImage(img, 0, 0);
 
-          const absCorners = pageObj.corners.map(c => ({ x: c.x * src.width, y: c.y * src.height }));
-          let warped = perspectiveWarpCanvas(src, absCorners, 1600);
-          const turns = Math.round(((pageObj.rotation % 360) + 360) % 360 / 90);
-          for (let r = 0; r < turns; r++) warped = rotateCanvas90(warped);
-          applyDocumentFilter(warped, pageObj.filter || DEFAULT_FILTER);
-          const dataUrl = warped.toDataURL('image/jpeg', 0.92);
+          const rect = pageObj.cropRect || { x: 0, y: 0, w: 1, h: 1 };
+          let out = cropCanvasRect(src, rect);
+          const turns = Math.round((((pageObj.rotation % 360) + 360) % 360) / 90);
+          for (let r = 0; r < turns; r++) out = rotateCanvas90(out);
+          applyDocumentFilter(out, pageObj.filter || DEFAULT_FILTER);
+          const dataUrl = out.toDataURL('image/jpeg', 0.92);
           pageObj.processedDataUrl = dataUrl;
           resolve(dataUrl);
         };
@@ -1081,6 +858,7 @@
       }
       this._editingIdx = pageIdx;
       const page = this._pages[pageIdx];
+      if (!page.cropRect) page.cropRect = { x: 0, y: 0, w: 1, h: 1 };
       const isCrop = subMode === 'crop';
 
       this._overlay.innerHTML = `
@@ -1092,7 +870,7 @@
 
           <div class="flex bg-slate-950 rounded-xl p-1 border border-white/10">
             <button type="button" id="ce-tab-crop" class="min-h-[40px] px-3 rounded-lg text-xs font-extrabold transition ${isCrop ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}">
-              <i class="fa-solid fa-crop-simple mr-1"></i> Borders
+              <i class="fa-solid fa-crop-simple mr-1"></i> Crop
             </button>
             <button type="button" id="ce-tab-filter" class="min-h-[40px] px-3 rounded-lg text-xs font-extrabold transition ${!isCrop ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}">
               <i class="fa-solid fa-sliders mr-1"></i> Filter
@@ -1128,10 +906,13 @@
             </button>
           </div>
         ` : `
-          <div class="px-3 py-2.5 bg-slate-900/95 border-t border-white/10 flex items-center justify-center gap-3 shrink-0 flex-wrap">
-            <span class="text-[11px] text-slate-300"><i class="fa-solid fa-hand-pointer text-cyan-400 mr-1"></i> Drag the 4 corners to fit the page, then apply.</span>
+          <div class="px-3 py-2.5 bg-slate-900/95 border-t border-white/10 flex items-center justify-center gap-2 sm:gap-3 shrink-0 flex-wrap">
+            <span class="text-[11px] text-slate-300"><i class="fa-solid fa-hand-pointer text-cyan-400 mr-1"></i> Drag the handles to frame the area, then apply.</span>
+            <button type="button" id="ce-reset-crop-btn" class="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition">
+              <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+            </button>
             <button type="button" id="ce-apply-crop-btn" class="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition">
-              Apply &amp; Deskew <i class="fa-solid fa-arrow-right ml-1"></i>
+              <i class="fa-solid fa-check mr-1"></i> Apply Crop
             </button>
           </div>
         `}
@@ -1273,6 +1054,11 @@
           if (sp) sp.classList.remove('hidden');
           await this._renderProcessedPage(page);
           this._showCropAndFilterMode(pageIdx, 'filter');
+          if (window.showToast) window.showToast('Crop applied.', 'success');
+        });
+        on('ce-reset-crop-btn', 'click', () => {
+          page.cropRect = { x: 0, y: 0, w: 1, h: 1 };
+          this._showCropAndFilterMode(pageIdx, 'crop');
         });
         const imgEl = this._el('ce-img');
         if (imgEl) {
@@ -1307,10 +1093,43 @@
       }
     },
 
+    // Renders the manual crop box (grid + draggable edges/corners) over the image.
     _attachCropHandles(page) {
       const img = this._el('ce-img');
       const svg = this._el('ce-crop-svg');
       if (!img || !svg) return;
+      if (!page.cropRect) page.cropRect = { x: 0, y: 0, w: 1, h: 1 };
+
+      const beginDrag = (ev, mode) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const bounds = img.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+        const startX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const startY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        const startRect = { ...page.cropRect };
+
+        const move = (e) => {
+          const cx = e.touches ? e.touches[0].clientX : e.clientX;
+          const cy = e.touches ? e.touches[0].clientY : e.clientY;
+          const dx = (cx - startX) / bounds.width;
+          const dy = (cy - startY) / bounds.height;
+          page.cropRect = resizeCropRect(startRect, mode, dx, dy);
+          draw();
+        };
+        const stop = () => {
+          window.removeEventListener('mousemove', move);
+          window.removeEventListener('mouseup', stop);
+          window.removeEventListener('touchmove', move);
+          window.removeEventListener('touchend', stop);
+          window.removeEventListener('touchcancel', stop);
+        };
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', stop);
+        window.addEventListener('touchmove', move, { passive: false });
+        window.addEventListener('touchend', stop);
+        window.addEventListener('touchcancel', stop);
+      };
 
       const draw = () => {
         const w = img.clientWidth;
@@ -1318,44 +1137,64 @@
         if (!w || !h) return;
         svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 
-        const pts = page.corners.map(c => ({ x: c.x * w, y: c.y * h }));
-        const polyPoints = pts.map(p => `${p.x},${p.y}`).join(' ');
+        const r = page.cropRect;
+        const x = r.x * w, y = r.y * h, cw = r.w * w, ch = r.h * h;
+
+        // Rule-of-thirds guides inside the crop box
+        let inner = '';
+        for (let i = 1; i <= 2; i++) {
+          const gx = x + (cw * i) / 3;
+          const gy = y + (ch * i) / 3;
+          inner += `<line x1="${gx}" y1="${y}" x2="${gx}" y2="${y + ch}" stroke="rgba(34,211,238,0.55)" stroke-width="1"/>`;
+          inner += `<line x1="${x}" y1="${gy}" x2="${x + cw}" y2="${gy}" stroke="rgba(34,211,238,0.55)" stroke-width="1"/>`;
+        }
+
+        // Full-image alignment grid (kept subtle, always visible)
+        let fullGrid = '';
+        for (let i = 1; i <= 2; i++) {
+          fullGrid += `<line x1="${(w * i) / 3}" y1="0" x2="${(w * i) / 3}" y2="${h}" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>`;
+          fullGrid += `<line x1="0" y1="${(h * i) / 3}" x2="${w}" y2="${(h * i) / 3}" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>`;
+        }
+
+        const handles = [
+          { m: 'nw', hx: x, hy: y, c: 'nwse-resize' },
+          { m: 'n', hx: x + cw / 2, hy: y, c: 'ns-resize' },
+          { m: 'ne', hx: x + cw, hy: y, c: 'nesw-resize' },
+          { m: 'e', hx: x + cw, hy: y + ch / 2, c: 'ew-resize' },
+          { m: 'se', hx: x + cw, hy: y + ch, c: 'nwse-resize' },
+          { m: 's', hx: x + cw / 2, hy: y + ch, c: 'ns-resize' },
+          { m: 'sw', hx: x, hy: y + ch, c: 'nesw-resize' },
+          { m: 'w', hx: x, hy: y + ch / 2, c: 'ew-resize' }
+        ];
 
         svg.innerHTML = `
-          <polygon points="${polyPoints}" fill="rgba(34,211,238,0.16)" stroke="#22d3ee" stroke-width="2.5" />
-          ${pts.map((p, i) => `
-            <circle cx="${p.x}" cy="${p.y}" r="22" fill="transparent" data-handle="${i}" style="cursor:grab; touch-action:none;"></circle>
-            <circle cx="${p.x}" cy="${p.y}" r="10" fill="#ffffff" stroke="#06b6d4" stroke-width="3" pointer-events="none"></circle>
+          <defs>
+            <mask id="ce-crop-mask">
+              <rect x="0" y="0" width="${w}" height="${h}" fill="white"/>
+              <rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="black"/>
+            </mask>
+          </defs>
+          <rect x="0" y="0" width="${w}" height="${h}" fill="rgba(2,6,23,0.55)" mask="url(#ce-crop-mask)" pointer-events="none"/>
+          <g pointer-events="none">${fullGrid}</g>
+          <rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="transparent" stroke="#22d3ee" stroke-width="2" pointer-events="none"/>
+          <g pointer-events="none">${inner}</g>
+          <rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="transparent" data-move="1" style="cursor:move;"/>
+          ${handles.map(hd => `
+            <circle cx="${hd.hx}" cy="${hd.hy}" r="24" fill="transparent" data-handle="${hd.m}" style="cursor:${hd.c};"/>
+            <circle cx="${hd.hx}" cy="${hd.hy}" r="9" fill="#ffffff" stroke="#0891b2" stroke-width="2.5" pointer-events="none"/>
           `).join('')}
         `;
 
-        svg.querySelectorAll('[data-handle]').forEach(circle => {
-          const idx = parseInt(circle.dataset.handle, 10);
-          const startDrag = (ev) => {
-            ev.preventDefault();
-            const move = (e) => {
-              const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-              const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-              const rect = img.getBoundingClientRect();
-              const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-              const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-              page.corners[idx] = { x: nx, y: ny };
-              draw();
-            };
-            const stop = () => {
-              window.removeEventListener('mousemove', move);
-              window.removeEventListener('mouseup', stop);
-              window.removeEventListener('touchmove', move);
-              window.removeEventListener('touchend', stop);
-            };
-            window.addEventListener('mousemove', move);
-            window.addEventListener('mouseup', stop);
-            window.addEventListener('touchmove', move, { passive: false });
-            window.addEventListener('touchend', stop);
-          };
-          circle.addEventListener('mousedown', startDrag);
-          circle.addEventListener('touchstart', startDrag, { passive: false });
+        svg.querySelectorAll('[data-handle]').forEach(el => {
+          const mode = el.getAttribute('data-handle');
+          el.addEventListener('mousedown', (e) => beginDrag(e, mode));
+          el.addEventListener('touchstart', (e) => beginDrag(e, mode), { passive: false });
         });
+        const moveEl = svg.querySelector('[data-move]');
+        if (moveEl) {
+          moveEl.addEventListener('mousedown', (e) => beginDrag(e, 'move'));
+          moveEl.addEventListener('touchstart', (e) => beginDrag(e, 'move'), { passive: false });
+        }
       };
 
       draw();
