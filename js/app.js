@@ -80,6 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'png-compressor', name: 'Lossless PNG Compressor', category: 'image-tools', icon: 'fa-file-image', color: 'from-emerald-500 to-teal-600', description: 'Minimize PNG file size without losing visual fidelity.', accept: 'image/png', multiple: false, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['png-compress-level'] },
     { id: 'webp-converter', name: 'WEBP Image Converter', category: 'image-tools', icon: 'fa-bolt', color: 'from-cyan-500 to-blue-600', description: 'Convert legacy JPG/PNG to ultra-compressed WEBP format.', accept: 'image/*', multiple: false, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['webp-quality', 'output-format'] },
     { id: 'exif-cleaner', name: 'EXIF Metadata Cleaner', category: 'image-tools', icon: 'fa-user-shield', color: 'from-slate-600 to-slate-800', description: 'Strip camera, location GPS, and author metadata from images.', accept: 'image/*', multiple: false, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: [] },
+    { id: 'document-scanner', name: 'Document Scanner (Camera to PDF)', category: 'image-tools', icon: 'fa-camera', color: 'from-cyan-500 to-indigo-600', badge: 'Camera', description: 'Scan paper documents with your camera: automatic border detection, perspective deskew, filters, multi-page sessions and PDF or JPG export.', accept: 'image/*', multiple: true, keywords: 'scan scanner camera ocr document scan scan document document scanner cam camera scan scan to pdf mobile scanner text recognition digitize', uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: [] },
     { id: 'svg-to-vector', name: 'SVG to Vector (EPS/DXF)', category: 'design-prepress', icon: 'fa-vector-square', color: 'from-indigo-600 to-purple-600', badge: 'Design', description: 'Convert SVG to EPS, DXF, DWG, or AI formats.', accept: '.svg', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['vector-output-format'] },
     { id: 'color-space-cmyk', name: 'Color Space Converter (CMYK)', category: 'design-prepress', icon: 'fa-palette', color: 'from-pink-600 to-rose-600', badge: 'Print', description: 'Convert RGB graphics/PDFs to print CMYK with ICC profile.', accept: '.pdf,image/*', multiple: false, uiType: TOOL_UI_TYPES.DESIGN_PREPRESS, controls: ['cmyk-picker', 'icc-profile'] },
     { id: 'bleed-crop-generator', name: 'Bleed & Crop Mark Generator', category: 'design-prepress', icon: 'fa-ruler-combined', color: 'from-purple-600 to-indigo-700', badge: 'Prepress', description: 'Add commercial print bleed zones and crop marks to PDF.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.DESIGN_PREPRESS, controls: ['bleed-size', 'crop-mark-style'] },
@@ -119,8 +120,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!toolGrid) return;
     toolGrid.innerHTML = '';
 
+    const query = filterText.toLowerCase().trim();
     const visibleTools = TOOLS.filter(tool => {
-      const matchesSearch = tool.name.toLowerCase().includes(filterText.toLowerCase()) || tool.description.toLowerCase().includes(filterText.toLowerCase());
+      const matchesSearch = !query
+        || tool.name.toLowerCase().includes(query)
+        || tool.description.toLowerCase().includes(query)
+        || (tool.keywords || '').toLowerCase().includes(query);
       const matchesCategory = category === 'all' || tool.category === category;
       return matchesSearch && matchesCategory;
     });
@@ -154,7 +159,12 @@ document.addEventListener('DOMContentLoaded', () => {
     visibleTools.forEach(tool => {
       const card = document.createElement('div');
       card.className = 'tool-card animate-fade-in relative';
-      card.onclick = () => { window.location.hash = `#tool/${tool.id}`; };
+      card.onclick = () => {
+        if (tool.id === 'document-scanner' && window.CameraScanner) {
+          if (window.openDocumentScanner) { window.openDocumentScanner(); return; }
+        }
+        window.location.hash = `#tool/${tool.id}`;
+      };
 
       const badgeHtml = tool.badge ? `<span class="tool-badge bg-gradient-to-r ${tool.color} text-white">${tool.badge}</span>` : '';
 
@@ -182,6 +192,26 @@ document.addEventListener('DOMContentLoaded', () => {
     tab.classList.add('active', 'bg-indigo-600', 'text-white');
     renderTools(searchInput?.value || '', tab.dataset.category);
   }));
+
+  // Open the Smart Camera Document Scanner from the home-page tool card.
+  window.openDocumentScanner = function () {
+    if (!window.CameraScanner) {
+      if (window.showToast) window.showToast('Camera scanner failed to load.', 'error');
+      return;
+    }
+    CameraScanner.open({
+      folderId: null,
+      onSaved: () => {
+        const hash = window.location.hash;
+        const view = document.getElementById('documents-view');
+        if ((hash === '#documents' || hash === '#drive') && window.DocumentsWorkspace && view) {
+          DocumentsWorkspace.renderWorkspace(view, null);
+        } else {
+          window.location.hash = '#documents';
+        }
+      }
+    });
+  };
 
   // Helper: safely update quiz stat cards
   function updateQuizStats() {
