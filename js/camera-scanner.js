@@ -345,6 +345,12 @@
         message: 'Another app or tab may be using the camera. Close it, then tap Retry. You can also import a photo instead.'
       };
     }
+    if (name === 'TimeoutError') {
+      return {
+        title: 'Camera is taking too long',
+        message: 'The camera did not start in time. Make sure no other app is using it (and that you’re on the https:// site), then tap Retry — or import a photo instead.'
+      };
+    }
     return {
       title: 'Camera unavailable',
       message: (err && err.message ? err.message + ' ' : '') + 'Please tap Retry, or import a photo from your device to continue.'
@@ -643,9 +649,47 @@
       }
     },
 
+    // Tries progressively looser constraints so we get a stream on every device.
+    async _requestStream() {
+      const attempts = [
+        { video: { facingMode: { ideal: this._facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+        { video: { facingMode: { ideal: this._facingMode } }, audio: false },
+        { video: { facingMode: this._facingMode }, audio: false },
+        { video: true, audio: false }
+      ];
+
+      let lastErr = null;
+      for (const constraints of attempts) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          lastErr = err;
+          const name = err && err.name;
+          // Terminal errors — retrying other constraints would just re-prompt / fail again.
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError' ||
+              name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'NotReadableError' ||
+              name === 'TrackStartError' || name === 'AbortError') {
+            throw err;
+          }
+          // OverconstrainedError / TypeError → fall through to the next, looser set.
+        }
+      }
+      throw lastErr || new Error('Could not start the camera');
+    },
+
     async _startCamera() {
       this._setCameraState('starting');
       this._stopStream();
+
+      // Hard timeout so the UI never hangs on "Starting camera…".
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        const e = new Error('Camera did not start in time'); e.name = 'TimeoutError';
+        this._setCameraState('blocked', e);
+      }, 12000);
+      const settle = () => { settled = true; clearTimeout(timer); };
 
       try {
         if (!window.isSecureContext) {
@@ -655,26 +699,42 @@
           const e = new Error('Camera API not supported'); e.name = 'NotSupportedError'; throw e;
         }
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: this._facingMode },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
-          },
-          audio: false
-        });
+        const stream = await this._requestStream();
+        if (settled) { stream.getTracks().forEach(t => t.stop()); return; }
         this._stream = stream;
 
         const video = this._el('sc-video');
-        if (!video) { this._stopStream(); return; }
+        if (!video) { this._stopStream(); settle(); return; }
+
+        // Explicit attributes — some mobile browsers ignore the markup-only ones.
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.setAttribute('autoplay', '');
+        video.muted = true;
+        video.defaultMuted = true;
+        video.autoplay = true;
+        video.playsInline = true;
         video.srcObject = stream;
-        try { await video.play(); } catch (_) { /* autoplay guarded */ }
+
+        // Wait for the first frame's metadata (bounded) before declaring "ready".
+        await new Promise((resolve) => {
+          if (video.readyState >= 2) return resolve();
+          let done = false;
+          const finishMeta = () => { if (done) return; done = true; video.removeEventListener('loadedmetadata', finishMeta); resolve(); };
+          video.addEventListener('loadedmetadata', finishMeta);
+          setTimeout(finishMeta, 4000);
+        });
+        if (settled) { this._stopStream(); return; }
+
+        try { await video.play(); } catch (_) { /* autoplay guarded; first frame may still render */ }
 
         this._videoTrack = stream.getVideoTracks()[0] || null;
         this._detectTorchSupport();
+        settle();
         this._setCameraState('ready');
         this._startLoop();
       } catch (err) {
+        settle();
         this._setCameraState('blocked', err);
       }
     },
@@ -747,6 +807,12 @@
     async _handleViewportTap(e) {
       const fallback = this._el('sc-fallback-box');
       if (fallback && !fallback.classList.contains('hidden')) return;
+
+      // Mobile autoplay can be blocked — a tap resumes playback.
+      const vid = this._el('sc-video');
+      if (vid && vid.paused && vid.srcObject) {
+        try { await vid.play(); } catch (_) { /* still blocked */ }
+      }
 
       const ring = this._el('sc-focus-ring');
       const viewport = this._el('sc-viewport');
