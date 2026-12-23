@@ -327,22 +327,40 @@
         message: 'Your browser only allows camera access over HTTPS. Open this page using https:// (or localhost), then tap Retry. In the meantime you can still scan by importing a photo.'
       };
     }
-    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
       return {
         title: 'Camera permission is blocked',
-        message: 'You denied camera access. To allow it: tap the lock / camera icon in your browser’s address bar, set Camera to “Allow”, then tap Retry. You can also scan by importing a photo.'
+        message: 'You denied camera access. To allow it: tap the lock / ⓘ icon in your browser’s address bar → Permissions → set Camera to “Allow”, then reload and tap Retry. iPhone: Settings ▸ Safari ▸ Camera ▸ Allow.'
       };
     }
-    if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
+    if (name === 'SecurityError') {
       return {
-        title: 'No usable camera found',
-        message: 'We couldn’t find a rear camera on this device. Try “Switch camera”, or scan a photo you already have by importing it.'
+        title: 'Camera needs HTTPS',
+        message: 'This page must be served over https:// for the camera to work. Open the secure site, then tap Retry.'
+      };
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return {
+        title: 'No camera found',
+        message: 'We couldn’t find a camera on this device. Try “Switch camera”, or import a photo you already have.'
+      };
+    }
+    if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+      return {
+        title: 'Camera settings not supported',
+        message: 'This device rejected the requested camera settings. Tap Retry and we’ll use simpler settings — or import a photo instead.'
       };
     }
     if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
       return {
         title: 'Camera is busy',
         message: 'Another app or tab may be using the camera. Close it, then tap Retry. You can also import a photo instead.'
+      };
+    }
+    if (name === 'NotSupportedError') {
+      return {
+        title: 'Camera not supported',
+        message: 'This browser doesn’t support camera capture. Try Chrome or Safari, or import a photo from your device.'
       };
     }
     if (name === 'TimeoutError') {
@@ -353,7 +371,7 @@
     }
     return {
       title: 'Camera unavailable',
-      message: (err && err.message ? err.message + ' ' : '') + 'Please tap Retry, or import a photo from your device to continue.'
+      message: 'Please tap Retry, or import a photo from your device to continue.'
     };
   }
 
@@ -398,6 +416,9 @@
       this._torchSupported = false;
       this._facingMode = 'environment';
 
+      // Drop any stream left over from a previous session before reopening.
+      this._stopStream();
+
       this._mountOverlay();
       this._showCameraMode();
 
@@ -425,9 +446,13 @@
         this._rafId = null;
       }
       if (this._stream) {
-        this._stream.getTracks().forEach(t => t.stop());
+        this._stream.getTracks().forEach(t => {
+          try { t.onended = null; t.stop(); } catch (_) { /* noop */ }
+        });
         this._stream = null;
       }
+      const video = this._el('sc-video');
+      if (video) { try { video.srcObject = null; } catch (_) { /* noop */ } }
       this._videoTrack = null;
       this._torchSupported = false;
     },
@@ -554,6 +579,7 @@
             <div class="space-y-1.5 max-w-sm">
               <h3 id="sc-fallback-title" class="text-lg font-extrabold text-white">Camera unavailable</h3>
               <p id="sc-fallback-reason" class="text-xs text-slate-300 leading-relaxed">Camera access was blocked.</p>
+              <p id="sc-fallback-detail" class="text-[10px] font-mono text-slate-500 break-words"></p>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button type="button" id="sc-retry-btn" class="min-h-[44px] px-5 rounded-xl btn-gradient text-xs font-extrabold inline-flex items-center gap-2">
@@ -652,9 +678,9 @@
     // Tries progressively looser constraints so we get a stream on every device.
     async _requestStream() {
       const attempts = [
-        { video: { facingMode: { ideal: this._facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
-        { video: { facingMode: { ideal: this._facingMode } }, audio: false },
+        { video: { facingMode: { exact: this._facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
         { video: { facingMode: this._facingMode }, audio: false },
+        { video: { facingMode: { ideal: this._facingMode } }, audio: false },
         { video: true, audio: false }
       ];
 
@@ -681,32 +707,36 @@
       this._setCameraState('starting');
       this._stopStream();
 
-      // Hard timeout so the UI never hangs on "Starting camera…".
+      // Hard timeout: never leave the UI hanging on "Starting camera…".
       let settled = false;
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        const e = new Error('Camera did not start in time'); e.name = 'TimeoutError';
+        this._stopStream();
+        const e = new Error('The camera did not start within 8 seconds'); e.name = 'TimeoutError';
         this._setCameraState('blocked', e);
-      }, 12000);
-      const settle = () => { settled = true; clearTimeout(timer); };
+      }, 8000);
+      // Returns false if the watchdog already fired (so callers can bail out).
+      const settle = () => { if (settled) return false; settled = true; clearTimeout(timer); return true; };
 
       try {
         if (!window.isSecureContext) {
-          const e = new Error('Insecure context'); e.name = 'InsecureContextError'; throw e;
+          const e = new Error('A secure context (https://) is required to use the camera');
+          e.name = 'SecurityError'; throw e;
         }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          const e = new Error('Camera API not supported'); e.name = 'NotSupportedError'; throw e;
+          const e = new Error('This browser does not expose the camera API');
+          e.name = 'NotSupportedError'; throw e;
         }
 
         const stream = await this._requestStream();
-        if (settled) { stream.getTracks().forEach(t => t.stop()); return; }
+        if (!settle()) { stream.getTracks().forEach(t => t.stop()); return; }
         this._stream = stream;
 
         const video = this._el('sc-video');
-        if (!video) { this._stopStream(); settle(); return; }
+        if (!video) { this._stopStream(); return; }
 
-        // Explicit attributes — some mobile browsers ignore the markup-only ones.
+        // Attach the stream — set attributes AND properties (mobile browsers differ).
         video.setAttribute('playsinline', '');
         video.setAttribute('webkit-playsinline', '');
         video.setAttribute('autoplay', '');
@@ -715,28 +745,60 @@
         video.autoplay = true;
         video.playsInline = true;
         video.srcObject = stream;
+        try { video.load(); } catch (_) { /* not all engines need it */ }
 
-        // Wait for the first frame's metadata (bounded) before declaring "ready".
-        await new Promise((resolve) => {
-          if (video.readyState >= 2) return resolve();
-          let done = false;
-          const finishMeta = () => { if (done) return; done = true; video.removeEventListener('loadedmetadata', finishMeta); resolve(); };
-          video.addEventListener('loadedmetadata', finishMeta);
-          setTimeout(finishMeta, 4000);
-        });
+        // play() may reject under autoplay policy; we surface it and retry on first tap.
+        try {
+          await video.play();
+        } catch (playErr) {
+          console.warn('[CameraScanner] video.play() rejected:', playErr && playErr.name, playErr && playErr.message);
+        }
         if (settled) { this._stopStream(); return; }
 
-        try { await video.play(); } catch (_) { /* autoplay guarded; first frame may still render */ }
-
         this._videoTrack = stream.getVideoTracks()[0] || null;
+        this._watchTrackEnd(this._videoTrack);
         this._detectTorchSupport();
-        settle();
+
+        // Only declare "ready" once real frames are flowing (readyState>=2 && videoWidth>0).
+        const playing = await this._waitForPlayback(video, () => settled);
+        if (!settle()) return;
+        if (!playing) {
+          const e = new Error('The stream attached but no video frames arrived (readyState/videoWidth stayed 0)');
+          e.name = 'NotReadableError'; throw e;
+        }
+
         this._setCameraState('ready');
         this._startLoop();
       } catch (err) {
-        settle();
+        if (!settle()) return; // watchdog already handled it
+        this._stopStream();
         this._setCameraState('blocked', err);
       }
+    },
+
+    // Resolves true once the video element is really showing frames, false if aborted/timed out.
+    _waitForPlayback(video, isAborted) {
+      return new Promise((resolve) => {
+        const started = Date.now();
+        const check = () => {
+          if (isAborted && isAborted()) return resolve(false);
+          if (video.readyState >= 2 && video.videoWidth > 0) return resolve(true);
+          if (Date.now() - started > 7000) return resolve(false);
+          setTimeout(check, 100);
+        };
+        check();
+      });
+    },
+
+    _watchTrackEnd(track) {
+      if (!track) return;
+      track.onended = () => {
+        if (this._cameraState !== 'ready') return;
+        const e = new Error('The camera stream ended unexpectedly (another app may have taken the camera)');
+        e.name = 'NotReadableError';
+        this._stopStream();
+        this._setCameraState('blocked', e);
+      };
     },
 
     _detectTorchSupport() {
@@ -787,20 +849,32 @@
 
       if (state === 'ready') {
         if (fallback) fallback.classList.add('hidden');
-        this._setCaptureEnabled(true);
-        this._setStatus(this._autoCapture ? 'Ready — align the document inside the grid' : 'Ready — tap the shutter to capture', 'ok');
+        // Capture is only enabled when frames are actually flowing.
+        const video = this._el('sc-video');
+        const playing = !!(video && video.readyState >= 2 && video.videoWidth > 0);
+        this._setCaptureEnabled(playing);
+        this._setStatus(
+          playing
+            ? (this._autoCapture ? 'Ready — align the document inside the grid' : 'Ready — tap the shutter to capture')
+            : 'Starting camera…',
+          playing ? 'ok' : 'info'
+        );
         return;
       }
 
       // blocked / error
       this._setCaptureEnabled(false);
       const info = classifyCameraError(err || {});
+      const name = (err && err.name) ? err.name : 'Error';
+      const message = (err && err.message) ? err.message : '';
       const titleEl = this._el('sc-fallback-title');
       const reasonEl = this._el('sc-fallback-reason');
+      const detailEl = this._el('sc-fallback-detail');
       if (titleEl) titleEl.textContent = info.title;
       if (reasonEl) reasonEl.textContent = info.message;
+      if (detailEl) detailEl.textContent = message ? `${name}: ${message}` : name;
       if (fallback) fallback.classList.remove('hidden');
-      this._setStatus('Camera blocked', 'warn');
+      this._setStatus(`Camera error — ${name}`, 'warn');
     },
 
     // Best-effort tap-to-focus
