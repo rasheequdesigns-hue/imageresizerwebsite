@@ -40,7 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
     OCR_TRANSLATE: 'ocr-translate',
     QUIZ_CREATOR: 'quiz-creator',
     DESIGN_PREPRESS: 'design-prepress',
-    SIMPLE_UPLOAD: 'simple-upload'
+    SIMPLE_UPLOAD: 'simple-upload',
+    FORM_TOOL: 'form-tool'
   };
 
   const LANGUAGES = [
@@ -75,12 +76,13 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'pptx-to-pdf', name: 'PowerPoint (PPTX) to PDF', category: 'pdf-convert', icon: 'fa-file-powerpoint', color: 'from-red-600 to-orange-500', description: 'Convert slide presentations into compact PDF documents.', accept: '.pptx', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: [] },
     { id: 'pdf-to-jpg', name: 'PDF to JPG Converter', category: 'pdf-convert', icon: 'fa-file-image', color: 'from-amber-500 to-orange-600', description: 'Render PDF pages as high-quality JPEG images.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.CONVERTER_SIMPLE, controls: ['output-img-format', 'resolution-dpi'] },
     { id: 'jpg-to-pdf', name: 'JPG to PDF Converter', category: 'pdf-convert', icon: 'fa-file-export', color: 'from-rose-500 to-red-600', description: 'Combine JPEG images into formatted multi-page PDF.', accept: 'image/*', multiple: true, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['paper-size-orientation', 'image-layout'] },
-    { id: 'batch-img-resizer', name: 'Batch Image Resizer', category: 'image-tools', icon: 'fa-expand', color: 'from-amber-500 to-yellow-600', badge: 'Popular', description: 'Resize 100+ images by dimensions, percent, or target size.', accept: 'image/*', multiple: true, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['image-dimensions', 'target-size', 'resample-method'] },
+    { id: 'batch-img-resizer', name: 'Batch Image Resizer', category: 'image-tools', icon: 'fa-expand', color: 'from-amber-500 to-yellow-600', badge: 'Popular', description: 'Resize 100+ images by dimensions, percent, or target size.', accept: 'image/*', multiple: true, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['batch-resize-options'] },
     { id: 'ai-img-upscaler', name: 'AI Image Upscaler', category: 'image-tools', icon: 'fa-wand-magic-sparkles', color: 'from-purple-600 to-indigo-600', badge: 'AI', description: 'Enhance image resolution 2x, 4x, or 8x using deep learning.', accept: 'image/*', multiple: false, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['upscale-factor', 'denoise-level'] },
     { id: 'png-compressor', name: 'Lossless PNG Compressor', category: 'image-tools', icon: 'fa-file-image', color: 'from-emerald-500 to-teal-600', description: 'Minimize PNG file size without losing visual fidelity.', accept: 'image/png', multiple: false, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['png-compress-level'] },
     { id: 'webp-converter', name: 'WEBP Image Converter', category: 'image-tools', icon: 'fa-bolt', color: 'from-cyan-500 to-blue-600', description: 'Convert legacy JPG/PNG to ultra-compressed WEBP format.', accept: 'image/*', multiple: false, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: ['webp-quality', 'output-format'] },
     { id: 'exif-cleaner', name: 'EXIF Metadata Cleaner', category: 'image-tools', icon: 'fa-user-shield', color: 'from-slate-600 to-slate-800', description: 'Strip camera, location GPS, and author metadata from images.', accept: 'image/*', multiple: false, uiType: TOOL_UI_TYPES.IMAGE_PREVIEW, controls: [] },
     { id: 'document-scanner', name: 'Document Scanner (Camera to PDF)', category: 'image-tools', icon: 'fa-camera', color: 'from-cyan-500 to-indigo-600', badge: 'Camera', description: 'Scan paper documents with your camera: automatic border detection, perspective deskew, filters, multi-page sessions and PDF or JPG export.', accept: 'image/*', multiple: true, keywords: 'scan scanner camera ocr document scan scan document document scanner cam camera scan scan to pdf mobile scanner text recognition digitize', uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: [] },
+    { id: 'image-cropper', name: 'Image Cropper', category: 'image-tools', icon: 'fa-crop-simple', color: 'from-teal-500 to-emerald-600', badge: 'New', description: 'Crop photos to any ratio with zoom, rotate, straighten and flip — then export with a custom file name. Includes a 35×45 mm passport photo preset.', accept: 'image/*', multiple: true, keywords: 'crop image crop crop photo resize crop passport photo photo crop trim cut aspect ratio ratio passport picture editor', uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: [] },
     { id: 'svg-to-vector', name: 'SVG to Vector (EPS/DXF)', category: 'design-prepress', icon: 'fa-vector-square', color: 'from-indigo-600 to-purple-600', badge: 'Design', description: 'Convert SVG to EPS, DXF, DWG, or AI formats.', accept: '.svg', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['vector-output-format'] },
     { id: 'color-space-cmyk', name: 'Color Space Converter (CMYK)', category: 'design-prepress', icon: 'fa-palette', color: 'from-pink-600 to-rose-600', badge: 'Print', description: 'Convert RGB graphics/PDFs to print CMYK with ICC profile.', accept: '.pdf,image/*', multiple: false, uiType: TOOL_UI_TYPES.DESIGN_PREPRESS, controls: ['cmyk-picker', 'icc-profile'] },
     { id: 'bleed-crop-generator', name: 'Bleed & Crop Mark Generator', category: 'design-prepress', icon: 'fa-ruler-combined', color: 'from-purple-600 to-indigo-700', badge: 'Prepress', description: 'Add commercial print bleed zones and crop marks to PDF.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.DESIGN_PREPRESS, controls: ['bleed-size', 'crop-mark-style'] },
@@ -107,7 +109,15 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'pdf-a-archival', name: 'PDF/A Archival Converter', category: 'security-ai-data', icon: 'fa-vault', color: 'from-amber-600 to-orange-700', badge: 'Archival', description: 'Validate and convert PDFs to PDF/A-1b/2b/3b for long-term storage.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['pdfa-level'] },
     { id: 'ai-pdf-summarizer', name: 'AI PDF Summarizer', category: 'security-ai-data', icon: 'fa-robot', color: 'from-purple-600 to-indigo-600', badge: 'AI', description: 'Generate structured bulleted summaries from multi-page PDFs.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.OCR_TRANSLATE, controls: ['summary-length', 'summary-language'] },
     { id: 'ai-doc-chat', name: 'AI Document Chat Q&A', category: 'security-ai-data', icon: 'fa-comments', color: 'from-indigo-600 to-purple-700', badge: 'AI', description: 'Interactive natural language Q&A over uploaded PDF document contents.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.OCR_TRANSLATE, controls: ['chat-language'] },
-    { id: 'ai-quiz-creator', name: 'Auto Quiz Creator (Multi-Language)', category: 'security-ai-data', icon: 'fa-clipboard-question', color: 'from-pink-500 to-rose-600', badge: 'AI NEW', description: 'Auto-generate quizzes, MCQs, flashcards in any language from uploaded PDFs, images, or documents.', accept: '.pdf,.docx,.txt,image/*', multiple: false, uiType: TOOL_UI_TYPES.QUIZ_CREATOR, controls: ['quiz-language', 'quiz-type', 'question-count', 'difficulty-level'] }
+    { id: 'ai-quiz-creator', name: 'Auto Quiz Creator (Multi-Language)', category: 'security-ai-data', icon: 'fa-clipboard-question', color: 'from-pink-500 to-rose-600', badge: 'AI NEW', description: 'Auto-generate quizzes, MCQs, flashcards in any language from uploaded PDFs, images, or documents.', accept: '.pdf,.docx,.txt,image/*', multiple: false, uiType: TOOL_UI_TYPES.QUIZ_CREATOR, controls: ['quiz-language', 'quiz-type', 'question-count', 'difficulty-level'] },
+    { id: 'resize-pdf', name: 'Resize PDF Pages', category: 'pdf-core', icon: 'fa-up-right-and-down-left-from-center', color: 'from-sky-500 to-indigo-600', badge: 'New', description: 'Scale every page up or down, or fit the document to A4 / Letter for printing.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['resize-pdf-options'] },
+    { id: 'pdf-editor', name: 'PDF Editor (Text & Stamp)', category: 'pdf-core', icon: 'fa-pen-to-square', color: 'from-indigo-500 to-violet-600', badge: 'New', description: 'Stamp text or an image onto any PDF page and export a fresh copy.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['pdf-editor-options'] },
+    { id: 'sign-pdf', name: 'Sign PDF', category: 'security-ai-data', icon: 'fa-signature', color: 'from-emerald-500 to-teal-600', badge: 'New', description: 'Add a drawn or uploaded signature image to a PDF and export it.', accept: '.pdf', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['sign-pdf-options'] },
+    { id: 'bg-remover', name: 'Background Remover', category: 'image-tools', icon: 'fa-eraser', color: 'from-pink-500 to-rose-600', badge: 'New', description: 'Erase solid/near-solid backgrounds from photos and export a transparent PNG.', accept: 'image/*', multiple: false, uiType: TOOL_UI_TYPES.SIMPLE_UPLOAD, controls: ['bg-remove-tolerance'] },
+    { id: 'logo-maker', name: 'Logo Maker', category: 'design-prepress', icon: 'fa-shapes', color: 'from-violet-600 to-fuchsia-600', badge: 'New', description: 'Design a clean text + icon logo and export it as PNG or SVG.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.FORM_TOOL, controls: [] },
+    { id: 'qr-code-generator', name: 'QR Code Generator', category: 'developer-tools', icon: 'fa-qrcode', color: 'from-slate-700 to-slate-900', badge: 'New', description: 'Generate high-resolution QR codes for links, plain text, and more.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.FORM_TOOL, controls: [] },
+    { id: 'invoice-generator', name: 'Invoice Generator', category: 'pdf-convert', icon: 'fa-file-invoice-dollar', color: 'from-emerald-600 to-green-700', badge: 'New', description: 'Create a professional PDF invoice with line items, tax and totals.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.FORM_TOOL, controls: [] },
+    { id: 'resume-builder', name: 'Resume Builder', category: 'publishing-ebooks', icon: 'fa-id-card-clip', color: 'from-blue-600 to-indigo-700', badge: 'New', description: 'Build a clean, single-page PDF resume in minutes.', accept: '', multiple: false, uiType: TOOL_UI_TYPES.FORM_TOOL, controls: [] }
   ];
 
   window.TOOLS = TOOLS;
@@ -130,9 +140,19 @@ document.addEventListener('DOMContentLoaded', () => {
       return matchesSearch && matchesCategory;
     });
 
+    const resetBtn = document.getElementById('reset-filters-btn');
+    if (resetBtn) {
+      const active = !!query || category !== 'all';
+      resetBtn.classList.toggle('hidden', !active);
+      resetBtn.classList.toggle('inline-flex', active);
+    }
+
     const totalCount = TOOLS.length;
     const heroCount = document.querySelector('[data-tool-count]');
     if (heroCount) heroCount.textContent = totalCount;
+    const brandCount = document.getElementById('brand-tool-count');
+    if (brandCount) brandCount.textContent = `${totalCount} FREE`;
+    document.querySelectorAll('[data-search-placeholder]').forEach(inp => { inp.placeholder = `Search ${totalCount}+ free tools...`; });
     const allTab = document.querySelector('.category-tab[data-category="all"]');
     if (allTab) allTab.textContent = `All ${totalCount} Tools`;
 
@@ -159,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
     visibleTools.forEach(tool => {
       const card = document.createElement('div');
       card.className = 'tool-card animate-fade-in relative';
+      card.dataset.category = tool.category;
       card.onclick = () => {
         if (tool.id === 'document-scanner' && window.CameraScanner) {
           if (window.openDocumentScanner) { window.openDocumentScanner(); return; }
@@ -183,15 +204,77 @@ document.addEventListener('DOMContentLoaded', () => {
   window.renderTools = renderTools;
   window.addEventListener('storage', () => renderTools());
   renderTools();
-  if (searchInput) searchInput.addEventListener('input', (e) => {
+
+  // Runs a tool search and guarantees the grid is visible (even from inside a tool).
+  function performSearch(query) {
     const activeCat = document.querySelector('.category-tab.active')?.dataset.category || 'all';
-    renderTools(e.target.value, activeCat);
+    renderTools(query, activeCat);
+    const mainView = document.getElementById('main-app-view');
+    const studioView = document.getElementById('tool-studio-view');
+    const documentsView = document.getElementById('documents-view');
+    const offGrid = (studioView && !studioView.classList.contains('hidden'))
+      || (documentsView && !documentsView.classList.contains('hidden'));
+    if (offGrid) {
+      if (window.location.hash) window.location.hash = '';
+      studioView?.classList.add('hidden');
+      documentsView?.classList.add('hidden');
+      mainView?.classList.remove('hidden');
+      setDocTitle(null);
+      document.getElementById('tools-section')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+  window.performSearch = performSearch;
+
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => performSearch(e.target.value));
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); performSearch(e.target.value); }
+    });
+  }
+
+  // Global Enter handling — search works from ANY page, including inside a tool.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const el = document.activeElement;
+    if (!el) return;
+    const isSearchField = el.id === 'tool-search' || el.closest('#mobile-search-bar');
+    if (!isSearchField) return;
+    e.preventDefault();
+    const value = el.value;
+    if (searchInput) searchInput.value = value;
+    const mobileInput = document.querySelector('#mobile-search-bar input');
+    if (mobileInput) mobileInput.value = value;
+    performSearch(value);
   });
+
   categoryTabs.forEach(tab => tab.addEventListener('click', () => {
-    categoryTabs.forEach(t => t.classList.remove('active', 'bg-indigo-600', 'text-white'));
-    tab.classList.add('active', 'bg-indigo-600', 'text-white');
+    setActiveCategory(tab.dataset.category);
     renderTools(searchInput?.value || '', tab.dataset.category);
   }));
+
+  // Edge fade indicators for the horizontally-scrolling category bar (mobile)
+  const catScroll = document.getElementById('category-scroll');
+  const catFadeL = document.getElementById('cat-fade-left');
+  const catFadeR = document.getElementById('cat-fade-right');
+  function updateCatFades() {
+    if (!catScroll) return;
+    const maxScroll = catScroll.scrollWidth - catScroll.clientWidth;
+    const scrollable = maxScroll > 4;
+    if (catFadeL) catFadeL.classList.toggle('show', scrollable && catScroll.scrollLeft > 4);
+    if (catFadeR) catFadeR.classList.toggle('show', scrollable && catScroll.scrollLeft < maxScroll - 4);
+  }
+  if (catScroll) {
+    catScroll.addEventListener('scroll', updateCatFades, { passive: true });
+    window.addEventListener('resize', updateCatFades);
+    updateCatFades();
+  }
+
+  // Reset filters when the brand logo is clicked / user returns home.
+  const brandLogo = document.getElementById('brand-logo');
+  if (brandLogo) brandLogo.addEventListener('click', () => {
+    clearToolFilters();
+    setDocTitle(null);
+  });
 
   // Open the Smart Camera Document Scanner from the home-page tool card.
   window.openDocumentScanner = function () {
@@ -296,8 +379,88 @@ document.addEventListener('DOMContentLoaded', () => {
     activeDragIndex: null
   };
 
+  const BASE_TITLE = 'StudioSuite 50 — Free In-Browser PDF & Design Tools Suite';
+  function setDocTitle(name) {
+    document.title = name ? `${name} — StudioSuite 50` : BASE_TITLE;
+  }
+
   window.addEventListener('hashchange', handleRoute);
   handleRoute();
+
+
+  function setActiveCategory(category) {
+    categoryTabs.forEach(t => t.classList.remove('active', 'bg-indigo-600', 'text-white'));
+    const target = document.querySelector(`.category-tab[data-category="${category}"]`)
+      || document.querySelector('.category-tab[data-category="all"]');
+    if (target) target.classList.add('active', 'bg-indigo-600', 'text-white');
+  }
+
+  // Reset the tool grid to its unfiltered default state (search + category).
+  function clearToolFilters() {
+    if (searchInput) searchInput.value = '';
+    const mobileInput = document.querySelector('#mobile-search-bar input');
+    if (mobileInput) mobileInput.value = '';
+    setActiveCategory('all');
+    renderTools('', 'all');
+  }
+  window.clearToolFilters = clearToolFilters;
+
+  // ---- Theme toggle (light / dark) — persists to localStorage ----
+  function effectiveTheme() {
+    const attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'light' || attr === 'dark') return attr;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function updateThemeToggleIcon(theme) {
+    const icon = document.getElementById('theme-toggle-icon');
+    if (icon) icon.className = `fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'} text-sm`;
+    const btn = document.getElementById('theme-toggle');
+    if (btn) btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  }
+  window.toggleTheme = function () {
+    const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('studiosuite-theme', next); } catch (e) {}
+    updateThemeToggleIcon(next);
+  };
+  updateThemeToggleIcon(effectiveTheme());
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      let stored = null;
+      try { stored = localStorage.getItem('studiosuite-theme'); } catch (e) {}
+      if (!stored) updateThemeToggleIcon(effectiveTheme());
+    });
+  }
+
+  function showToolNotFound(toolId) {
+    const mainApp = document.getElementById('main-app-view');
+    if (!mainApp) return;
+    let banner = document.getElementById('tool-not-found-banner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'tool-not-found-banner';
+      banner.className = 'max-w-2xl mx-auto px-4 pt-8 animate-fade-in';
+      mainApp.insertBefore(banner, mainApp.firstChild);
+    }
+    const safeId = String(toolId).replace(/[<>&"']/g, '');
+    banner.innerHTML = `
+      <div class="glass-card p-6 sm:p-8 rounded-3xl text-center space-y-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-circle-question"></i>
+        </div>
+        <h2 class="text-xl font-extrabold text-slate-900">Tool not found</h2>
+        <p class="text-sm text-slate-600">We couldn't find a tool matching <span class="font-mono font-bold">"${safeId}"</span>. It may have been renamed or removed.</p>
+        <button type="button" onclick="location.hash='#tools-section'; clearToolFilters();" class="btn-gradient px-5 py-2.5 rounded-xl text-sm font-extrabold inline-flex items-center gap-2 mt-1">
+          <i class="fa-solid fa-border-all"></i> Browse all tools
+        </button>
+      </div>`;
+    banner.classList.remove('hidden');
+  }
+
+  function hideToolNotFound() {
+    const banner = document.getElementById('tool-not-found-banner');
+    if (banner) banner.classList.add('hidden');
+  }
 
   function handleRoute() {
     const hash = window.location.hash;
@@ -306,48 +469,125 @@ document.addEventListener('DOMContentLoaded', () => {
     const documentsView = document.getElementById('documents-view');
     const publicQuizView = document.getElementById('public-quiz-view');
     const quizDashboardView = document.getElementById('quiz-dashboard-view');
+    const staticPageView = document.getElementById('static-page-view');
 
     if (mainApp) mainApp.classList.add('hidden');
     if (toolStudioView) toolStudioView.classList.add('hidden');
     if (documentsView) documentsView.classList.add('hidden');
     if (publicQuizView) publicQuizView.classList.add('hidden');
     if (quizDashboardView) quizDashboardView.classList.add('hidden');
+    if (staticPageView) staticPageView.classList.add('hidden');
+    hideToolNotFound();
+    setActiveTab(null);
 
     if (!hash.startsWith('#documents') && window.FloatingActionMenu) {
       FloatingActionMenu.unmount();
     }
 
     if (hash === '#documents' || hash === '#drive') {
+      setActiveTab('docs');
       if (documentsView) {
         documentsView.classList.remove('hidden');
         if (window.DocumentsWorkspace) DocumentsWorkspace.renderWorkspace(documentsView, null);
       }
+      setDocTitle('My Documents');
     } else if (hash.startsWith('#documents/')) {
       const docId = hash.replace('#documents/', '');
       if (documentsView) {
         documentsView.classList.remove('hidden');
         if (window.DocumentsWorkspace) DocumentsWorkspace.renderWorkspace(documentsView, docId);
       }
+      setDocTitle('Document');
     } else if (hash.startsWith('#quiz/') || hash.startsWith('#take-quiz/')) {
       const quizId = hash.replace(/^#(quiz|take-quiz)\//, '');
       if (publicQuizView) {
         publicQuizView.classList.remove('hidden');
         if (typeof renderParticipantQuizPage === 'function') renderParticipantQuizPage(quizId);
       }
+      setDocTitle('Quiz');
     } else if (hash.startsWith('#quiz-dashboard/')) {
       const quizId = hash.replace('#quiz-dashboard/', '');
       if (quizDashboardView) {
         quizDashboardView.classList.remove('hidden');
         if (typeof renderQuizCreatorDashboard === 'function') renderQuizCreatorDashboard(quizId);
       }
+      setDocTitle('Quiz Dashboard');
     } else if (hash.startsWith('#tool/')) {
       const toolId = hash.replace('#tool/', '');
       const tool = TOOLS.find(t => t.id === toolId);
       if (tool && toolStudioView) {
         toolStudioView.classList.remove('hidden');
         renderDedicatedToolStudioPage(tool);
-      } else if (mainApp) mainApp.classList.remove('hidden');
-    } else if (mainApp) mainApp.classList.remove('hidden');
+        setDocTitle(tool.name);
+      } else if (mainApp) {
+        mainApp.classList.remove('hidden');
+        clearToolFilters();
+        showToolNotFound(toolId);
+        setDocTitle('Tool not found');
+      }
+    } else if (hash === '#about' || hash === '#privacy') {
+      setActiveTab('about');
+      if (staticPageView) {
+        staticPageView.innerHTML = renderStaticPage(hash === '#about' ? 'about' : 'privacy');
+        staticPageView.classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      setDocTitle(hash === '#about' ? 'About' : 'Privacy Policy');
+    } else if (mainApp) {
+      setActiveTab('home');
+      mainApp.classList.remove('hidden');
+      clearToolFilters();
+      setDocTitle(null);
+    }
+  }
+
+  function setActiveTab(tab) {
+    document.querySelectorAll('.glass-tabbar [data-tab]').forEach(el => {
+      el.classList.toggle('active', tab !== null && el.dataset.tab === tab);
+    });
+  }
+
+  // ---- Static pages (About / Privacy) — describe the 100% local processing model ----
+  function renderStaticPage(kind) {
+    const isAbout = kind === 'about';
+    const heading = isAbout ? 'About StudioSuite 50' : 'Privacy Policy';
+    const intro = isAbout
+      ? `StudioSuite 50 is a free, open suite of ${TOOLS.length}+ document, image and design tools that run entirely inside your web browser.`
+      : 'Your files and content never leave your device. Everything is processed locally in your browser.';
+    const points = isAbout ? [
+      ['fa-bolt', `${TOOLS.length}+ free tools`, 'PDF, image, design, prepress, typography and developer utilities — all unlocked, with no paywalls or usage limits.'],
+      ['fa-shield-halved', '100% private', 'Every operation runs in your browser using client-side libraries. Nothing is uploaded to a server.'],
+      ['fa-user-slash', 'No account needed', 'There is no sign-up, no login and no tracking. Open a tool and start working instantly.'],
+      ['fa-wifi', 'Works offline', 'Once the tools have loaded, most features keep working even without a connection.']
+    ] : [
+      ['fa-laptop-code', 'All processing is local', 'Files you open or create are handled only inside your browser tab. No file, image or document is ever transmitted to an external server.'],
+      ['fa-database', 'Storage stays on your device', 'Documents saved to the Documents workspace are stored in your browser\'s IndexedDB. They remain on your device and are never synced anywhere.'],
+      ['fa-cookie-bite', 'No cookies or tracking', 'We do not set advertising or analytics cookies, and we do not build a profile of you. A single local preference stores your light/dark theme choice.'],
+      ['fa-trash-can', 'You are in control', 'Clearing your browser data removes everything StudioSuite has stored. Deleting a document in the workspace removes it immediately from local storage.']
+    ];
+    return `
+      <div class="max-w-3xl mx-auto px-4 py-10 sm:py-14 space-y-8 animate-fade-in">
+        <div class="text-center space-y-3">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-center text-3xl shadow-lg">
+            <i class="fa-solid ${isAbout ? 'fa-layer-group' : 'fa-shield-halved'}"></i>
+          </div>
+          <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">${heading}</h1>
+          <p class="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">${intro}</p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          ${points.map(([icon, title, body]) => `
+            <div class="glass-card p-5 rounded-3xl space-y-2">
+              <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg"><i class="fa-solid ${icon}"></i></div>
+              <h2 class="text-sm font-extrabold text-slate-900">${title}</h2>
+              <p class="text-xs text-slate-600 leading-relaxed">${body}</p>
+            </div>`).join('')}
+        </div>
+        <div class="text-center pt-2">
+          <a href="#tools-section" class="btn-gradient px-6 py-3 rounded-xl text-sm font-extrabold inline-flex items-center gap-2" onclick="window.clearToolFilters && window.clearToolFilters()">
+            <i class="fa-solid fa-border-all"></i> Explore the tools
+          </a>
+        </div>
+      </div>`;
   }
 
   function getWorkAreaTitle(tool) {
@@ -369,7 +609,16 @@ document.addEventListener('DOMContentLoaded', () => {
       'jpg-to-pdf': { icon: 'fa-file-export', title: 'JPG to PDF Converter - Multi-Image Photo Compiler' },
       'batch-img-resizer': { icon: 'fa-expand', title: 'Batch Image Resizer - Concurrent Multi-Image Processing' },
       'png-compressor': { icon: 'fa-file-image', title: 'Lossless PNG Compressor - Before/After Visual Comparison' },
-      'webp-converter': { icon: 'fa-bolt', title: 'WEBP Image Converter - Web-Optimized Format' }
+      'webp-converter': { icon: 'fa-bolt', title: 'WEBP Image Converter - Web-Optimized Format' },
+      'resize-pdf': { icon: 'fa-up-right-and-down-left-from-center', title: 'PDF Page Resizer - Scale & Fit to Page' },
+      'pdf-editor': { icon: 'fa-pen-to-square', title: 'PDF Text & Stamp Editor' },
+      'sign-pdf': { icon: 'fa-signature', title: 'PDF Signature Workspace' },
+      'bg-remover': { icon: 'fa-eraser', title: 'Background Removal Workspace' },
+      'image-cropper': { icon: 'fa-crop-simple', title: 'Image Cropper - Crop, Rotate & Export Photos' },
+      'logo-maker': { icon: 'fa-shapes', title: 'Logo Design Studio' },
+      'qr-code-generator': { icon: 'fa-qrcode', title: 'QR Code Studio' },
+      'invoice-generator': { icon: 'fa-file-invoice-dollar', title: 'Invoice Builder' },
+      'resume-builder': { icon: 'fa-id-card-clip', title: 'Resume Builder' }
     };
     if (titles[tool.id]) return titles[tool.id];
 
@@ -393,6 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'pdf-splitter': 'Split & Download',
       'pdf-unmerger': 'Restore & Export Documents',
       'pdf-page-reorder': 'Save Re-ordered PDF',
+      'pdf-page-rotator': 'Rotate & Export PDF',
       'pdf-page-deleter': 'Remove Pages & Export PDF',
       'pdf-crop-tool': 'Crop & Export PDF',
       'pdf-compressor-smart': 'Compress PDF',
@@ -406,7 +656,15 @@ document.addEventListener('DOMContentLoaded', () => {
       'jpg-to-pdf': 'Compile Images to PDF',
       'batch-img-resizer': 'Resize & Process Batch',
       'png-compressor': 'Compress & Save PNG',
-      'webp-converter': 'Convert to WebP'
+      'webp-converter': 'Convert to WebP',
+      'resize-pdf': 'Resize & Export PDF',
+      'pdf-editor': 'Apply Stamp & Export',
+      'sign-pdf': 'Sign & Export PDF',
+      'bg-remover': 'Remove Background & Export PNG',
+      'logo-maker': 'Download Logo PNG',
+      'qr-code-generator': 'Generate QR PNG',
+      'invoice-generator': 'Generate Invoice PDF',
+      'resume-builder': 'Generate Resume PDF'
     };
     if (btnLabels[tool.id]) return btnLabels[tool.id];
 
@@ -422,16 +680,39 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Turns an accept attribute (e.g. "image/*,.pdf") into a friendly, human label.
+  function describeAccept(accept) {
+    if (!accept) return 'any file type';
+    const map = {
+      'image/*': 'JPG, PNG, WEBP images',
+      'video/*': 'MP4, MOV, AVI video',
+      'application/pdf': 'PDF',
+      'audio/*': 'MP3, WAV audio'
+    };
+    const parts = accept.split(',').map(p => p.trim()).filter(Boolean).map(p => {
+      const t = p.toLowerCase();
+      if (map[t]) return map[t];
+      if (t.startsWith('.')) return t.slice(1).toUpperCase() + ' files';
+      if (t.includes('/')) return t.split('/')[1].toUpperCase() + ' files';
+      return t.toUpperCase();
+    });
+    return parts.join(', ');
+  }
+
   function renderDedicatedToolStudioPage(tool) {
     state.activeTool = tool; state.files = []; state.pdfPageCards = []; state.processedResult = null; state.quizData = null; state.extractedText = '';
     const container = document.getElementById('tool-studio-view'); if (!container) return;
     const workArea = getWorkAreaTitle(tool);
     const isTextInputTool = tool.uiType === TOOL_UI_TYPES.TEXT_INPUT;
+    const isFormTool = tool.uiType === TOOL_UI_TYPES.FORM_TOOL;
     const isQuizCreator = tool.uiType === TOOL_UI_TYPES.QUIZ_CREATOR;
-    const acceptHint = tool.accept ? tool.accept.toUpperCase().replace(/\./g, '').split(',').join(', ') : 'All Files';
+    const isCropper = tool.id === 'image-cropper';
+    const acceptHint = describeAccept(tool.accept);
 
     let studioBodyLeft = '';
-    if (isTextInputTool) {
+    if (isCropper) {
+      studioBodyLeft = `<div class="glass-card p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">${renderToolSpecificWorkArea(tool)}</div>`;
+    } else if (isTextInputTool) {
       let placeholder = 'Enter your text or values here...';
       if (tool.id === 'text-case-transformer') placeholder = 'Paste or type text to transform case...\n\nExample: The Quick Brown Fox';
       else if (tool.id === 'px-rem-calc') placeholder = 'Enter PX values (one per line or comma separated):\n\n16\n24\n32\n48';
@@ -455,13 +736,22 @@ document.addEventListener('DOMContentLoaded', () => {
           <i class="fa-solid fa-circle-notch fa-spin text-indigo-600 text-xl"></i>
           <span id="processing-status-text" class="text-xs font-bold text-indigo-800">Processing...</span>
         </div>`;
+    } else if (isFormTool) {
+      studioBodyLeft = `
+        <div id="studio-work-area" class="glass-card p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          ${renderToolSpecificWorkArea(tool)}
+        </div>
+        <div id="studio-processing-status" class="hidden p-4 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center gap-3">
+          <i class="fa-solid fa-circle-notch fa-spin text-indigo-600 text-xl"></i>
+          <span id="processing-status-text" class="text-xs font-bold text-indigo-800">Generating output...</span>
+        </div>`;
     } else {
       studioBodyLeft = `
         <div id="studio-dropzone" class="dropzone p-12 text-center cursor-pointer flex flex-col items-center justify-center min-h-[280px] bg-white border-2 border-dashed border-indigo-200 rounded-2xl hover:border-indigo-500 transition shadow-sm">
           <input type="file" id="studio-file-input" class="hidden" accept="${tool.accept || '*'}" ${tool.multiple ? 'multiple' : ''}>
           <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-3xl mb-3 shadow-inner"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-          <p class="font-extrabold text-base text-slate-800 mb-1">Click to Upload ${acceptHint}</p>
-          <p class="text-xs text-slate-400">Support for ${acceptHint} files • Drag & drop supported</p>
+          <p class="font-extrabold text-base text-slate-800 mb-1">Click to upload${tool.multiple ? ' one or more files' : ' a file'} or drag &amp; drop</p>
+          <p class="text-xs text-slate-400">Supported: ${acceptHint}</p>
         </div>
         <div id="studio-work-area" class="hidden p-6 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div class="flex flex-wrap justify-between items-center pb-3 border-b border-slate-200 gap-2">
@@ -508,9 +798,9 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <a href="#" class="px-4 py-2 bg-slate-100 text-slate-700 hover:text-indigo-600 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"><i class="fa-solid fa-arrow-left"></i> Back to All Tools</a>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div class="lg:col-span-8 flex flex-col space-y-4">${studioBodyLeft}</div>
-          <aside class="lg:col-span-4 p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6 flex flex-col justify-between">
+        <div class="grid grid-cols-1 ${isCropper ? '' : 'lg:grid-cols-12'} gap-8">
+          <div class="${isCropper ? '' : 'lg:col-span-8'} flex flex-col space-y-4">${studioBodyLeft}</div>
+          <aside class="${isCropper ? 'hidden' : 'lg:col-span-4'} p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6 flex flex-col justify-between">
             <div>
               <div class="flex justify-between items-center border-b border-slate-100 pb-2 mb-4">
                 <h4 class="font-extrabold text-sm text-indigo-600 uppercase tracking-wider flex items-center gap-2"><i class="fa-solid fa-sliders"></i> ${isTextInputTool ? 'Configuration' : 'Tool Parameters'}</h4>
@@ -530,7 +820,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
       </div>`;
 
-    if (!isTextInputTool) {
+    if (!isTextInputTool && !isFormTool && !isCropper) {
       const studioDropzone = document.getElementById('studio-dropzone');
       const studioFileInput = document.getElementById('studio-file-input');
       if (studioDropzone) {
@@ -549,6 +839,187 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderToolSpecificWorkArea(tool) {
+    if (tool.id === 'image-cropper') {
+      return `<div id="image-cropper-root"></div>`;
+    }
+
+    if (tool.id === 'ai-doc-chat') {
+      return `
+        <div class="space-y-3">
+          <details class="p-4 bg-slate-50 rounded-xl border border-slate-200 group">
+            <summary class="cursor-pointer text-xs font-bold text-slate-700 flex items-center gap-1.5 list-none">
+              <i class="fa-solid fa-file-lines text-indigo-600"></i> Extracted Document Content
+              <span id="chat-doc-status" class="ml-auto text-[10px] font-bold text-slate-400">No document loaded</span>
+              <i class="fa-solid fa-chevron-down ml-1 group-open:rotate-180 transition-transform"></i>
+            </summary>
+            <textarea id="ocr-extracted-text" readonly rows="6" class="custom-input w-full text-xs font-mono bg-white mt-2" placeholder="Upload a PDF above to load its text content..."></textarea>
+          </details>
+          <div id="chat-thread" class="space-y-3 max-h-[420px] overflow-y-auto p-1" aria-live="polite">
+            <div class="chat-row chat-row-ai">
+              <div class="chat-avatar"><i class="fa-solid fa-robot"></i></div>
+              <div class="chat-bubble chat-bubble-ai">Hi! Upload a PDF and ask me anything about it — I run entirely in your browser.</div>
+            </div>
+          </div>
+          <div class="flex gap-2 items-stretch">
+            <input id="chat-input" type="text" class="custom-input flex-1 text-sm" placeholder="Type your question and press Enter..." aria-label="Ask a question about the document">
+            <button type="button" onclick="window.sendChatMessage()" class="btn-gradient px-4 rounded-xl text-sm font-bold flex items-center gap-2" aria-label="Send question">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="window.askChatSuggestion('What is the main topic of this document?')" class="chat-chip">Main topic</button>
+            <button type="button" onclick="window.askChatSuggestion('What are the key takeaways?')" class="chat-chip">Key takeaways</button>
+            <button type="button" onclick="window.askChatSuggestion('Summarise this document.')" class="chat-chip">Summarise</button>
+          </div>
+        </div>`;
+    }
+
+    if (tool.id === 'qr-code-generator') {
+      return `
+        <div class="form-tool space-y-4" data-form="qr-code-generator">
+          <div class="space-y-2">
+            <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-link text-indigo-600"></i> Content or URL</label>
+            <textarea id="qr-content" rows="3" class="custom-input w-full text-sm" placeholder="https://example.com or any text to encode">https://studiosuite.app</textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-[10px] font-bold text-slate-500 uppercase">Size</label>
+              <select id="qr-size" class="custom-input w-full text-xs">
+                <option value="256">256 × 256</option>
+                <option value="512" selected>512 × 512</option>
+                <option value="1024">1024 × 1024</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-[10px] font-bold text-slate-500 uppercase">Error Correction</label>
+              <select id="qr-ecc" class="custom-input w-full text-xs">
+                <option value="L">Low (7%)</option>
+                <option value="M" selected>Medium (15%)</option>
+                <option value="Q">Quartile (25%)</option>
+                <option value="H">High (30%)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Foreground</label><input type="color" id="qr-fg" value="#0f172a" class="w-full h-10 rounded-lg cursor-pointer border border-slate-200"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Background</label><input type="color" id="qr-bg" value="#ffffff" class="w-full h-10 rounded-lg cursor-pointer border border-slate-200"></div>
+          </div>
+          <div class="flex items-center justify-center p-5 bg-slate-50 rounded-2xl border border-slate-200">
+            <div id="qr-preview" class="qr-frame p-3 bg-white rounded-xl shadow-sm min-w-[160px] min-h-[160px] flex items-center justify-center"><span class="text-xs text-slate-400">Preview appears here</span></div>
+          </div>
+          <p class="text-[11px] text-slate-400 text-center">Updates live as you type. Press the generate button to download a high-resolution PNG.</p>
+        </div>`;
+    }
+
+    if (tool.id === 'logo-maker') {
+      return `
+        <div class="form-tool space-y-4" data-form="logo-maker">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Brand Name</label><input id="logo-name" type="text" class="custom-input w-full text-sm" value="StudioSuite" placeholder="Your brand"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Tagline (optional)</label><input id="logo-tagline" type="text" class="custom-input w-full text-sm" value="Free Creative Tools" placeholder="Short tagline"></div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="space-y-1">
+              <label class="text-[10px] font-bold text-slate-500 uppercase">Shape</label>
+              <select id="logo-shape" class="custom-input w-full text-xs">
+                <option value="rounded" selected>Rounded Squircle</option>
+                <option value="circle">Circle</option>
+                <option value="square">Square</option>
+                <option value="none">No Mark</option>
+              </select>
+            </div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Accent</label><input type="color" id="logo-accent" value="#6366f1" class="w-full h-10 rounded-lg cursor-pointer border border-slate-200"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Background</label><input type="color" id="logo-bg" value="#ffffff" class="w-full h-10 rounded-lg cursor-pointer border border-slate-200"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Export</label>
+              <select id="logo-bg-mode" class="custom-input w-full text-xs">
+                <option value="solid" selected>Solid Background</option>
+                <option value="transparent">Transparent Background</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center justify-center p-5 bg-slate-50 rounded-2xl border border-slate-200">
+            <canvas id="logo-preview" width="360" height="360" class="rounded-xl shadow-sm bg-white" style="max-width:100%;height:auto;" aria-label="Logo preview"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400 text-center">Live preview. Downloads as a high-resolution PNG at 1024&nbsp;px.</p>
+        </div>`;
+    }
+
+    if (tool.id === 'invoice-generator') {
+      return `
+        <div class="form-tool space-y-4" data-form="invoice-generator">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500">From — Your Business</h4>
+              <input id="inv-from-name" type="text" class="custom-input w-full text-xs" value="Your Business Name" placeholder="Business name">
+              <input id="inv-from-details" type="text" class="custom-input w-full text-xs" placeholder="Address · Email · Phone">
+            </div>
+            <div class="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Bill To — Client</h4>
+              <input id="inv-to-name" type="text" class="custom-input w-full text-xs" value="Client Name" placeholder="Client name">
+              <input id="inv-to-details" type="text" class="custom-input w-full text-xs" placeholder="Address · Email">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Invoice #</label><input id="inv-number" type="text" class="custom-input w-full text-xs" value="INV-0001"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Date</label><input id="inv-date" type="date" class="custom-input w-full text-xs"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Due Date</label><input id="inv-due" type="date" class="custom-input w-full text-xs"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Currency</label>
+              <select id="inv-currency" class="custom-input w-full text-xs">
+                <option value="$" selected>USD ($)</option>
+                <option value="€">EUR (€)</option>
+                <option value="£">GBP (£)</option>
+                <option value="₹">INR (₹)</option>
+                <option value="AED ">AED</option>
+              </select>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div class="flex justify-between items-center">
+              <label class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Line Items</label>
+              <button type="button" onclick="window.addInvoiceRow()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-500 transition"><i class="fa-solid fa-plus mr-1"></i>Add Item</button>
+            </div>
+            <div id="inv-items" class="space-y-2"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Tax Rate (%)</label><input id="inv-tax" type="number" min="0" step="0.1" value="0" class="custom-input w-full text-xs"></div>
+            <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Notes</label><input id="inv-note" type="text" class="custom-input w-full text-xs" value="Thank you for your business!" placeholder="Payment terms"></div>
+          </div>
+          <div id="inv-summary" class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs space-y-1" aria-live="polite"></div>
+        </div>`;
+    }
+
+    if (tool.id === 'resume-builder') {
+      return `
+        <div class="form-tool space-y-4" data-form="resume-builder">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="res-name" type="text" class="custom-input w-full text-sm" placeholder="Full Name" value="Jane Doe">
+            <input id="res-title" type="text" class="custom-input w-full text-sm" placeholder="Job Title" value="Product Designer">
+            <input id="res-email" type="email" class="custom-input w-full text-xs" placeholder="Email" value="jane@example.com">
+            <input id="res-phone" type="text" class="custom-input w-full text-xs" placeholder="Phone" value="+1 555 000 1234">
+            <input id="res-location" type="text" class="custom-input w-full text-xs" placeholder="Location" value="San Francisco, CA">
+            <input id="res-website" type="text" class="custom-input w-full text-xs" placeholder="Website / LinkedIn" value="linkedin.com/in/janedoe">
+          </div>
+          <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Professional Summary</label><textarea id="res-summary" rows="3" class="custom-input w-full text-xs" placeholder="A short paragraph about your experience and strengths.">Designer with 6+ years crafting accessible, user-centred digital products.</textarea></div>
+          <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Skills (comma separated)</label><textarea id="res-skills" rows="2" class="custom-input w-full text-xs" placeholder="Figma, Prototyping, Design Systems">Figma, Prototyping, Design Systems, UX Research</textarea></div>
+          <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Experience <span class="text-slate-400 normal-case font-normal">(one per line: Role | Company | Period | Description)</span></label><textarea id="res-experience" rows="5" class="custom-input w-full text-xs" placeholder="Senior Designer | Acme Corp | 2021–Present | Led the redesign of the core product."></textarea></div>
+          <div class="space-y-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Education <span class="text-slate-400 normal-case font-normal">(one per line: Degree | Institution | Year)</span></label><textarea id="res-education" rows="3" class="custom-input w-full text-xs" placeholder="B.A. Design | State University | 2016"></textarea></div>
+        </div>`;
+    }
+
+    if (tool.id === 'sign-pdf') {
+      return `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[11px] font-bold text-slate-600 uppercase flex items-center gap-1.5"><i class="fa-solid fa-signature text-emerald-600"></i> Draw your signature below</label>
+            <button type="button" onclick="window.clearSignature()" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold transition flex items-center gap-1"><i class="fa-solid fa-eraser"></i> Clear</button>
+          </div>
+          <div class="rounded-xl border-2 border-dashed border-emerald-200 bg-white overflow-hidden">
+            <canvas id="sign-pad" class="w-full touch-none" style="height:180px; display:block; cursor:crosshair;" aria-label="Signature drawing area"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400">Use your mouse, finger or stylus. The signature is placed on the pages you choose in the sidebar and never leaves your browser.</p>
+        </div>`;
+    }
+
     if (tool.id === 'pdf-merger') {
       return `
         <div class="space-y-4">
@@ -2090,7 +2561,7 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'target-size': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-weight-hanging text-indigo-600"></i> Target File Size</label><div class="flex gap-2"><input type="number" id="ctrl-target-size" class="custom-input flex-1 text-xs" placeholder="2" value="2" min="0.1" step="0.1"><select id="ctrl-target-unit" class="custom-input text-xs px-2"><option value="MB" selected>MB</option><option value="KB">KB</option></select></div><p class="text-[10px] text-slate-400">Engine iteratively compresses until under limit.</p></div>`;
       case 'split-mode': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-scissors text-indigo-600"></i> Split Mode</label><select id="ctrl-split-mode" class="custom-input w-full text-xs"><option value="ranges" selected>Split by Custom Page Ranges</option><option value="individual">Every Page -> Separate PDF</option><option value="every-n">Every N Pages -> New PDF</option><option value="half">Split into 2 Equal Halves</option></select></div>`;
       case 'page-range': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-hashtag text-indigo-600"></i> Page Range(s)</label><input type="text" id="ctrl-page-range" class="custom-input w-full text-xs" placeholder="e.g. 1-5, 8, 12-15"><p class="text-[10px] text-slate-400">Comma-separated list. Use hyphen for ranges.</p></div>`;
-      case 'rotate-angle': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-rotate-right text-indigo-600"></i> Default Rotation</label><div class="grid grid-cols-4 gap-1">${['0°','90°','180°','270°'].map((a,i)=>`<label class="flex flex-col items-center justify-center p-2 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-500 transition ${i===0?'bg-indigo-50 border-indigo-500':''}"><input type="radio" name="rotate-default" value="${i*90}" ${i===0?'checked':''} class="accent-indigo-600"><span class="text-[10px] font-bold text-slate-700 mt-0.5">${a}</span></label>`).join('')}</div></div>`;
+      case 'rotate-angle': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-rotate-right text-indigo-600"></i> Default Rotation</label><div class="grid grid-cols-4 gap-1">${['0°','90°','180°','270°'].map((a,i)=>`<label class="flex flex-col items-center justify-center p-2 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-500 transition ${i===1?'bg-indigo-50 border-indigo-500':''}"><input type="radio" name="rotate-default" value="${i*90}" ${i===1?'checked':''} class="accent-indigo-600"><span class="text-[10px] font-bold text-slate-700 mt-0.5">${a}</span></label>`).join('')}</div></div>`;
       case 'crop-margins': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-crop-simple text-indigo-600"></i> Crop Preset</label><select id="ctrl-crop-preset" class="custom-input w-full text-xs"><option value="custom" selected>Custom Margins (use workspace)</option><option value="tight">Tight Trim (remove 5mm all sides)</option><option value="standard">Standard Print Trim (10mm)</option><option value="ebook">E-Reader Friendly (15mm top/bottom)</option><option value="remove-white">Auto-remove Whitespace</option></select></div>`;
       case 'crop-pages-select': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-copy text-indigo-600"></i> Apply to All Pages</label><label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 bg-slate-50 p-2 rounded-lg cursor-pointer"><input type="checkbox" id="ctrl-crop-all" checked class="accent-indigo-600 w-4 h-4"> Apply crop margin values to all selected pages</label></div>`;
       case 'output-img-format': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-file-image text-indigo-600"></i> Output Image Format</label><select id="ctrl-img-format" class="custom-input w-full text-xs"><option value="jpg" selected>JPEG (Photo optimized)</option><option value="png">PNG (Lossless, transparent)</option><option value="webp">WEBP (Modern, smallest)</option><option value="tiff">TIFF (Print, uncompressed)</option></select></div>`;
@@ -2167,6 +2638,113 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'vector-output-format': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-vector-square text-indigo-600"></i> Target Vector Format</label><select id="ctrl-vector-fmt" class="custom-input w-full text-xs"><option value="eps" selected>Encapsulated PostScript (EPS)</option><option value="dxf">AutoCAD DXF</option><option value="ai">Adobe Illustrator (AI)</option><option value="pdf">Vector PDF</option></select></div>`;
       case 'texture-format': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-image text-indigo-600"></i> Texture Format</label><select id="ctrl-tex-fmt" class="custom-input w-full text-xs"><option value="ktx2">KTX2 Basis Universal</option><option value="webp" selected>WEBP VP8/VP9</option><option value="astc">ASTC (Mobile GPUs)</option><option value="png">PNG (uncompressed)</option></select></div>`;
       case 'texture-quality': return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center justify-between"><span><i class="fa-solid fa-gauge text-indigo-600"></i> Texture Quality</span><span id="lbl-tex" class="text-indigo-600">70%</span></label><input type="range" id="ctrl-tex-quality" min="10" max="100" value="70" class="w-full accent-indigo-600"></div>`;
+      case 'batch-resize-options': return `<div class="space-y-3">
+        <div class="space-y-2">
+          <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-up-right-and-down-left-from-center text-indigo-600"></i> Resize Method</label>
+          <select id="batch-resizer-mode" class="custom-input w-full text-xs" onchange="window.toggleBatchResizeMode && window.toggleBatchResizeMode(this.value)">
+            <option value="fixed" selected>Fixed Dimensions (W×H)</option>
+            <option value="percent">Percentage Scale (%)</option>
+            <option value="target-size">Target File Size (KB)</option>
+          </select>
+        </div>
+        <div id="batch-mode-fixed" class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="text-[10px] text-slate-500">Width (px)</label><input type="number" id="batch-width" class="custom-input w-full text-xs" placeholder="Auto"></div>
+            <div><label class="text-[10px] text-slate-500">Height (px)</label><input type="number" id="batch-height" class="custom-input w-full text-xs" placeholder="Auto"></div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700"><input type="checkbox" id="batch-lock-aspect" checked class="accent-indigo-600"> Lock aspect ratio</label>
+        </div>
+        <div id="batch-mode-percent" class="hidden space-y-2">
+          <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center justify-between"><span><i class="fa-solid fa-percent text-indigo-600"></i> Scale</span><span id="batch-percent-label" class="text-indigo-600">50%</span></label>
+          <input type="range" id="batch-percent" min="5" max="200" value="50" class="w-full accent-indigo-600" oninput="document.getElementById('batch-percent-label').textContent = this.value + '%'">
+        </div>
+        <div id="batch-mode-target" class="hidden space-y-2">
+          <label class="text-[10px] text-slate-500">Target size per image (KB)</label>
+          <input type="number" id="batch-target-kb" class="custom-input w-full text-xs" value="500" min="10" step="10">
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-file-export text-indigo-600"></i> Output Format</label>
+          <select id="batch-format" class="custom-input w-full text-xs">
+            <option value="auto" selected>Keep Original Format</option>
+            <option value="jpg">JPG (smallest photos)</option>
+            <option value="png">PNG (lossless)</option>
+            <option value="webp">WEBP (modern)</option>
+          </select>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center justify-between"><span><i class="fa-solid fa-gauge text-indigo-600"></i> Image Quality</span><span id="batch-quality-label" class="text-indigo-600">90%</span></label>
+          <input type="range" id="batch-quality" min="10" max="100" value="90" class="w-full accent-indigo-600" oninput="document.getElementById('batch-quality-label').textContent = this.value + '%'">
+          <p class="text-[10px] text-slate-400">Applies to JPG &amp; WEBP output.</p>
+        </div>
+      </div>`;
+      case 'resize-pdf-options': return `<div class="space-y-3">
+        <div class="space-y-2">
+          <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-up-right-and-down-left-from-center text-indigo-600"></i> Resize Mode</label>
+          <select id="resize-pdf-mode" class="custom-input w-full text-xs" onchange="window.toggleResizePdfMode && window.toggleResizePdfMode(this.value)">
+            <option value="standard" selected>Fit to Standard Page</option>
+            <option value="percent">Scale by Percentage</option>
+          </select>
+        </div>
+        <div id="resize-pdf-standard" class="space-y-2">
+          <div><label class="text-[10px] text-slate-500">Target Page Size</label>
+            <select id="resize-pdf-target" class="custom-input w-full text-xs">
+              <option value="A4" selected>A4 (210 × 297 mm)</option>
+              <option value="Letter">US Letter (8.5 × 11 in)</option>
+              <option value="Legal">US Legal (8.5 × 14 in)</option>
+              <option value="A3">A3 (297 × 420 mm)</option>
+              <option value="A5">A5 (148 × 210 mm)</option>
+            </select>
+          </div>
+          <label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700"><input type="checkbox" id="resize-pdf-keep-orient" checked class="accent-indigo-600"> Keep original orientation</label>
+        </div>
+        <div id="resize-pdf-percent-box" class="hidden space-y-2">
+          <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center justify-between"><span><i class="fa-solid fa-percent text-indigo-600"></i> Scale</span><span id="resize-pdf-scale-label" class="text-indigo-600">100%</span></label>
+          <input type="range" id="resize-pdf-scale" min="10" max="200" value="100" class="w-full accent-indigo-600" oninput="document.getElementById('resize-pdf-scale-label').textContent = this.value + '%'">
+        </div>
+      </div>`;
+      case 'pdf-editor-options': return `<div class="space-y-3">
+        <div><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1 mb-1"><i class="fa-solid fa-font text-indigo-600"></i> Text to Stamp</label><input type="text" id="pdfed-text" class="custom-input w-full text-xs" value="APPROVED" placeholder="Text to place on the PDF"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[10px] text-slate-500">Font Size</label><input type="number" id="pdfed-size" min="6" max="120" value="36" class="custom-input w-full text-xs"></div>
+          <div><label class="text-[10px] text-slate-500">Opacity %</label><input type="number" id="pdfed-opacity" min="5" max="100" value="100" class="custom-input w-full text-xs"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[10px] text-slate-500">Colour</label><input type="color" id="pdfed-color" value="#e11d48" class="w-full h-9 rounded-lg cursor-pointer border border-slate-200"></div>
+          <div><label class="text-[10px] text-slate-500">Position</label>
+            <select id="pdfed-position" class="custom-input w-full text-xs">
+              <option value="tl">Top Left</option><option value="tc">Top Center</option><option value="tr">Top Right</option>
+              <option value="ml">Middle Left</option><option value="mc" selected>Center</option><option value="mr">Middle Right</option>
+              <option value="bl">Bottom Left</option><option value="bc">Bottom Center</option><option value="br">Bottom Right</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="text-[10px] text-slate-500">Apply To</label>
+          <select id="pdfed-pages" class="custom-input w-full text-xs"><option value="all" selected>All pages</option><option value="first">First page only</option><option value="last">Last page only</option></select>
+        </div>
+      </div>`;
+      case 'sign-pdf-options': return `<div class="space-y-3">
+        <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 leading-relaxed"><i class="fa-solid fa-circle-info text-indigo-600 mr-1"></i> Draw your signature in the workspace, then choose where to place it.</p>
+        <div><label class="text-[10px] text-slate-500">Position</label>
+          <select id="sign-position" class="custom-input w-full text-xs">
+            <option value="tl">Top Left</option><option value="tc">Top Center</option><option value="tr">Top Right</option>
+            <option value="ml">Middle Left</option><option value="mc">Center</option><option value="mr">Middle Right</option>
+            <option value="bl">Bottom Left</option><option value="bc">Bottom Center</option><option value="br" selected>Bottom Right</option>
+          </select>
+        </div>
+        <div><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center justify-between"><span><i class="fa-solid fa-maximize text-indigo-600"></i> Signature Width</span><span id="sign-width-label" class="text-indigo-600">30%</span></label><input type="range" id="sign-width" min="10" max="80" value="30" class="w-full accent-indigo-600" oninput="document.getElementById('sign-width-label').textContent = this.value + '%'"></div>
+        <div><label class="text-[10px] text-slate-500">Apply To</label>
+          <select id="sign-pages" class="custom-input w-full text-xs"><option value="all" selected>All pages</option><option value="first">First page only</option><option value="last">Last page only</option></select>
+        </div>
+        <div><label class="text-[10px] text-slate-500">Signer Name (optional)</label><input type="text" id="sign-name" class="custom-input w-full text-xs" placeholder="e.g. Jane Doe"></div>
+      </div>`;
+      case 'bg-remove-tolerance': return `<div class="space-y-3">
+        <div class="space-y-2">
+          <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center justify-between"><span><i class="fa-solid fa-sliders text-indigo-600"></i> Tolerance</span><span id="bg-tol-label" class="text-indigo-600">32</span></label>
+          <input type="range" id="bg-tolerance" min="0" max="180" value="32" class="w-full accent-indigo-600" oninput="document.getElementById('bg-tol-label').textContent = this.value">
+        </div>
+        <label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700"><input type="checkbox" id="bg-edges" checked class="accent-indigo-600"> Soft edge feathering</label>
+        <p class="text-[10px] text-slate-400">Higher tolerance removes more of the background but may also remove parts of the subject.</p>
+      </div>`;
       default: return '';
     }
   }
@@ -2175,6 +2753,17 @@ document.addEventListener('DOMContentLoaded', () => {
     return `<div class="space-y-2"><label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><i class="fa-solid fa-language text-indigo-600"></i> Output Language</label><select id="${id}" class="custom-input w-full text-xs">${(includeAuto ? [{ code: 'auto', name: 'Auto-detect from document' }] : []).concat(LANGUAGES).map(l => `<option value="${l.code}" ${l.code === 'en' ? 'selected' : ''}>${l.name}</option>`).join('')}</select></div>`;
   }
   function fontHint(f) { return { WOFF2: 'Modern browsers', WOFF: 'All browsers', TTF: 'Desktop & legacy', OTF: 'Advanced features', EOT: 'IE only' }[f] || ''; }
+
+  // Show only the parameter block that matches the selected batch resize method.
+  window.toggleBatchResizeMode = function(mode) {
+    const map = { fixed: 'batch-mode-fixed', percent: 'batch-mode-percent', 'target-size': 'batch-mode-target' };
+    Object.values(map).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
+    const active = document.getElementById(map[mode] || 'batch-mode-fixed');
+    if (active) active.classList.remove('hidden');
+  };
 
   function attachControlListeners(tool) {
     const comp = document.getElementById('ctrl-compression-level');
@@ -2205,35 +2794,113 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tex && lblT) tex.addEventListener('input', () => lblT.textContent = `${tex.value}%`);
   }
 
+  // Runs the correct live-conversion routine for a given text tool.
+  // IMPORTANT: each tool only runs its OWN routine so uninitialised
+  // template artefacts (e.g. empty OpenGraph meta tags) never leak between tools.
+  function runTextToolAction(tool) {
+    if (!tool) return;
+    switch (tool.id) {
+      case 'text-case-transformer': applyCaseTransform(); break;
+      case 'px-rem-calc': applyPxRemConversion(); break;
+      case 'glassmorphism-gen': applyGlassPreview(); break;
+      case 'color-contrast-wcag': applyWCAGCheck(); break;
+      case 'opengraph-builder': applyOGBuilder(); break;
+    }
+  }
+
   function attachToolBehavior(tool) {
-    if (tool.uiType === TOOL_UI_TYPES.TEXT_INPUT) {
-      const sti = document.getElementById('studio-text-input');
-      const caseType = document.getElementById('ctrl-case-type');
-      if (sti && caseType) {
+    if (tool.id === 'ai-doc-chat') {
+      const ci = document.getElementById('chat-input');
+      if (ci) ci.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); window.sendChatMessage(); }
+      });
+    }
+
+    // --- Signature pad (Sign PDF) ---
+    if (tool.id === 'sign-pdf') {
+      setupSignaturePad();
+    }
+
+    // --- QR Code Generator: live preview ---
+    if (tool.id === 'qr-code-generator') {
+      ['qr-content', 'qr-size', 'qr-ecc', 'qr-fg', 'qr-bg'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', renderQrPreview);
+      });
+      renderQrPreview();
+    }
+
+    // --- Logo Maker: live preview ---
+    if (tool.id === 'logo-maker') {
+      ['logo-name', 'logo-tagline', 'logo-shape', 'logo-accent', 'logo-bg', 'logo-bg-mode'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', renderLogoPreview);
+      });
+      renderLogoPreview();
+    }
+
+    // --- Invoice Generator: rows, dates & live totals ---
+    if (tool.id === 'invoice-generator') {
+      renderInvoiceItems();
+      const today = new Date();
+      const due = new Date(today.getTime() + 14 * 86400000);
+      const dateEl = document.getElementById('inv-date');
+      const dueEl = document.getElementById('inv-due');
+      if (dateEl && !dateEl.value) dateEl.value = toDateInputValue(today);
+      if (dueEl && !dueEl.value) dueEl.value = toDateInputValue(due);
+      ['inv-tax', 'inv-currency'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', window.updateInvoiceSummary);
+      });
+    }
+
+    // --- Image Cropper: mount the full cropping studio ---
+    if (tool.id === 'image-cropper') {
+      if (window.ImageCropper) window.ImageCropper.mount(document.getElementById('image-cropper-root'));
+    }
+
+    if (tool.uiType !== TOOL_UI_TYPES.TEXT_INPUT) return;
+    const sti = document.getElementById('studio-text-input');
+
+    switch (tool.id) {
+      case 'text-case-transformer': {
+        const caseType = document.getElementById('ctrl-case-type');
         const run = () => applyCaseTransform();
-        sti.addEventListener('input', run);
-        caseType.addEventListener('change', run);
+        if (sti) sti.addEventListener('input', run);
+        if (caseType) caseType.addEventListener('change', run);
+        break; // start empty — no output until the user types
       }
-      const pxrem = document.getElementById('ctrl-pxrem-type');
-      const baseF = document.getElementById('ctrl-base-font');
-      if (pxrem || baseF) {
-        [pxrem, baseF, sti].filter(Boolean).forEach(el => el.addEventListener('input', () => applyPxRemConversion()));
+      case 'px-rem-calc': {
+        const pxrem = document.getElementById('ctrl-pxrem-type');
+        const baseF = document.getElementById('ctrl-base-font');
+        [pxrem, baseF, sti].filter(Boolean).forEach(el =>
+          el.addEventListener('input', () => applyPxRemConversion()));
+        break; // start empty — no output until the user enters values
       }
-      ['ctrl-blur', 'ctrl-opacity', 'ctrl-sat', 'ctrl-glass-bg', 'ctrl-glass-border'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', () => applyGlassPreview());
-      });
-      applyGlassPreview();
-      ['ctrl-fg', 'ctrl-fg-hex', 'ctrl-bg', 'ctrl-bg-hex'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', () => { syncColorPair(); applyWCAGCheck(); });
-      });
-      applyWCAGCheck();
-      ['ctrl-og-title', 'ctrl-og-desc', 'ctrl-og-url', 'ctrl-og-img', 'ctrl-og-type', 'ctrl-og-tw'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', applyOGBuilder);
-      });
-      applyOGBuilder();
+      case 'glassmorphism-gen': {
+        ['ctrl-blur', 'ctrl-opacity', 'ctrl-sat', 'ctrl-glass-bg', 'ctrl-glass-border'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('input', () => applyGlassPreview());
+        });
+        applyGlassPreview(); // sensible defaults — this tool IS the CSS generator
+        break;
+      }
+      case 'color-contrast-wcag': {
+        ['ctrl-fg', 'ctrl-fg-hex', 'ctrl-bg', 'ctrl-bg-hex'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('input', () => { syncColorPair(); applyWCAGCheck(); });
+        });
+        applyWCAGCheck(); // sensible default pair (#000 on #fff)
+        break;
+      }
+      case 'opengraph-builder': {
+        ['ctrl-og-title', 'ctrl-og-desc', 'ctrl-og-url', 'ctrl-og-img', 'ctrl-og-type', 'ctrl-og-tw'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('input', applyOGBuilder);
+        });
+        applyOGBuilder(); // blank template is the correct default for this tool only
+        break;
+      }
     }
   }
 
@@ -2424,7 +3091,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btn) return;
     btn.onclick = async () => {
       const isText = tool.uiType === TOOL_UI_TYPES.TEXT_INPUT;
-      if (!isText && state.files.length === 0) { showToast('Please upload a file first.', 'error'); return; }
+      const isForm = tool.uiType === TOOL_UI_TYPES.FORM_TOOL;
+      if (!isText && !isForm && state.files.length === 0) { showToast('Please upload a file first.', 'error'); return; }
+
+      // Text-input utilities have no file pipeline — run their live routine directly.
+      if (isText) {
+        const hasInput = !!document.getElementById('studio-text-input')?.value?.trim();
+        runTextToolAction(tool);
+        const preview = document.getElementById('text-output-preview');
+        if (preview) preview.classList.remove('hidden');
+        if (hasInput || tool.id === 'glassmorphism-gen' || tool.id === 'color-contrast-wcag') {
+          showToast('Output generated below the input area.', 'success');
+        } else {
+          showToast('Enter a value above to generate output.', 'info');
+        }
+        return;
+      }
 
       // -- Loading overlay (full workspace) ----------------------------------
       let overlay = document.getElementById('studio-loading-overlay');
@@ -2717,7 +3399,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const lockAspect = document.getElementById('batch-lock-aspect')?.checked ?? true;
           const percent   = parseFloat(document.getElementById('batch-percent')?.value   || 50);
           const targetKB  = parseFloat(document.getElementById('batch-target-kb')?.value || 500);
-          const processed = await PDFEngine.batchResizeImages(state.files, { mode, width, height, lockAspect, percent, targetSizeKB: targetKB }, (cur, tot, name) => {
+          const outputFormat = document.getElementById('batch-format')?.value || 'auto';
+          const quality   = (parseInt(document.getElementById('batch-quality')?.value || 90)) / 100;
+          const processed = await PDFEngine.batchResizeImages(state.files, { mode, width, height, lockAspect, percent, targetSizeKB: targetKB, outputFormat, quality }, (cur, tot, name) => {
             setOverlayProgress(10 + (cur / tot) * 85, `Resizing ${cur}/${tot}: ${name}`);
           });
           setOverlayProgress(98, 'Packaging results...');
@@ -2763,6 +3447,106 @@ document.addEventListener('DOMContentLoaded', () => {
             filename   = 'converted_webp_images.zip';
           }
           showToast(`Converted ${webpResults.length} image(s) to WebP!`, 'success');
+        }
+        // -- NEW TOOLS: RESIZE PDF / STAMP / SIGN / BG / QR / LOGO / INVOICE / RESUME --
+        else if (tool.id === 'resize-pdf') {
+          if (!state.files[0]) throw new Error('Please upload a PDF file.');
+          setOverlayProgress(25, 'Resizing pages...');
+          const mode = document.getElementById('resize-pdf-mode')?.value || 'standard';
+          const target = document.getElementById('resize-pdf-target')?.value || 'A4';
+          const keepOrient = document.getElementById('resize-pdf-keep-orient')?.checked ?? true;
+          const scalePct = parseFloat(document.getElementById('resize-pdf-scale')?.value || '100');
+          const bytes = await resizePdfPages(await state.files[0].arrayBuffer(), { mode, target, keepOrient, scalePct });
+          setOverlayProgress(95, 'Saving document...');
+          resultBlob = new Blob([bytes], { type: 'application/pdf' });
+          filename   = 'resized_document.pdf';
+          showToast('PDF pages resized!', 'success');
+        }
+        else if (tool.id === 'pdf-editor') {
+          if (!state.files[0]) throw new Error('Please upload a PDF file.');
+          const text = document.getElementById('pdfed-text')?.value ?? 'APPROVED';
+          if (!text.trim()) throw new Error('Enter the text you want to stamp.');
+          setOverlayProgress(30, 'Stamping text onto pages...');
+          const bytes = await stampTextOnPdf(await state.files[0].arrayBuffer(), {
+            text,
+            size: parseFloat(document.getElementById('pdfed-size')?.value || 36),
+            opacity: (parseFloat(document.getElementById('pdfed-opacity')?.value || 100)) / 100,
+            color: document.getElementById('pdfed-color')?.value || '#e11d48',
+            position: document.getElementById('pdfed-position')?.value || 'mc',
+            pages: document.getElementById('pdfed-pages')?.value || 'all'
+          });
+          setOverlayProgress(95, 'Saving document...');
+          resultBlob = new Blob([bytes], { type: 'application/pdf' });
+          filename   = 'stamped_document.pdf';
+          showToast('Stamp applied and exported!', 'success');
+        }
+        else if (tool.id === 'sign-pdf') {
+          if (!state.files[0]) throw new Error('Please upload a PDF file.');
+          const sigDataUrl = getSignatureDataUrl();
+          if (!sigDataUrl) throw new Error('Draw your signature in the workspace first.');
+          setOverlayProgress(30, 'Placing signature...');
+          const bytes = await signPdfWithImage(await state.files[0].arrayBuffer(), {
+            signatureDataUrl: sigDataUrl,
+            position: document.getElementById('sign-position')?.value || 'br',
+            widthPct: parseFloat(document.getElementById('sign-width')?.value || 30),
+            pages: document.getElementById('sign-pages')?.value || 'all',
+            signerName: document.getElementById('sign-name')?.value?.trim() || ''
+          });
+          setOverlayProgress(95, 'Saving signed PDF...');
+          resultBlob = new Blob([bytes], { type: 'application/pdf' });
+          filename   = 'signed_document.pdf';
+          showToast('PDF signed and exported!', 'success');
+        }
+        else if (tool.id === 'bg-remover') {
+          if (!state.files[0]) throw new Error('Please upload an image.');
+          setOverlayProgress(40, 'Removing background...');
+          const res = await removeImageBackground(state.files[0], {
+            tolerance: parseInt(document.getElementById('bg-tolerance')?.value || 32),
+            feather: document.getElementById('bg-edges')?.checked ?? true
+          });
+          resultBlob = res.blob;
+          filename   = 'no_background.png';
+          showToast('Background removed!', 'success');
+        }
+        else if (tool.id === 'qr-code-generator') {
+          const content = document.getElementById('qr-content')?.value?.trim();
+          if (!content) throw new Error('Enter content or a URL to encode.');
+          if (!window.QRCode) throw new Error('QR library is not available. Please refresh the page.');
+          setOverlayProgress(50, 'Encoding QR code...');
+          const dataUrl = await window.QRCode.toDataURL(content, {
+            width: parseInt(document.getElementById('qr-size')?.value || 512),
+            margin: 2,
+            errorCorrectionLevel: document.getElementById('qr-ecc')?.value || 'M',
+            color: { dark: document.getElementById('qr-fg')?.value || '#0f172a', light: document.getElementById('qr-bg')?.value || '#ffffff' }
+          });
+          resultBlob = dataURLtoBlob(dataUrl);
+          filename   = 'qrcode.png';
+          showToast('QR code generated!', 'success');
+        }
+        else if (tool.id === 'logo-maker') {
+          setOverlayProgress(50, 'Rendering logo...');
+          const canvas = document.createElement('canvas');
+          drawLogoCanvas(canvas, 1024);
+          resultBlob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+          filename   = 'logo.png';
+          showToast('Logo generated!', 'success');
+        }
+        else if (tool.id === 'invoice-generator') {
+          const { jsPDF } = window.jspdf || {};
+          if (!jsPDF) throw new Error('PDF library is not available. Please refresh the page.');
+          setOverlayProgress(50, 'Building invoice PDF...');
+          const data = collectInvoiceData();
+          resultBlob = buildInvoicePdf(jsPDF, data);
+          filename   = `${(data.number || 'invoice').replace(/[^\w-]/g, '') || 'invoice'}.pdf`;
+          showToast('Invoice PDF generated!', 'success');
+        }
+        else if (tool.id === 'resume-builder') {
+          const { jsPDF } = window.jspdf || {};
+          if (!jsPDF) throw new Error('PDF library is not available. Please refresh the page.');
+          setOverlayProgress(50, 'Building resume PDF...');
+          resultBlob = buildResumePdf(jsPDF, collectResumeData());
+          filename   = 'resume.pdf';
+          showToast('Resume PDF generated!', 'success');
         }
         // -- REMAINING PLATFORM TOOLS --------------------------------------
         else if (tool.uiType === TOOL_UI_TYPES.QUIZ_CREATOR) {
@@ -2842,6 +3626,613 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.disabled  = false;
       }
     };
+  }
+
+  /* ==========================================================================
+     NEW-TOOL HELPERS (Resize PDF · Stamp · Sign · Background · QR · Logo ·
+     Invoice · Resume). All run 100% in the browser.
+     ========================================================================== */
+  const PDF_PAGE_SIZES_PT = { A4: [595.28, 841.89], Letter: [612, 792], Legal: [612, 1008], A3: [841.89, 1190.55], A5: [419.53, 595.28] };
+
+  window.toggleResizePdfMode = function (mode) {
+    const std = document.getElementById('resize-pdf-standard');
+    const pct = document.getElementById('resize-pdf-percent-box');
+    if (!std || !pct) return;
+    const percent = mode === 'percent';
+    std.classList.toggle('hidden', percent);
+    pct.classList.toggle('hidden', !percent);
+  };
+
+  async function resizePdfPages(arrayBuffer, opts = {}) {
+    const { PDFDocument } = window.PDFLib;
+    const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    doc.getPages().forEach(page => {
+      const { width, height } = page.getSize();
+      if (opts.mode === 'percent') {
+        const f = Math.max(0.05, (opts.scalePct || 100) / 100);
+        page.scaleContent(f, f);
+        page.setSize(width * f, height * f);
+      } else {
+        const size = PDF_PAGE_SIZES_PT[opts.target] || PDF_PAGE_SIZES_PT.A4;
+        let tw = size[0], th = size[1];
+        if (opts.keepOrient && width > height) { const t = tw; tw = th; th = t; }
+        const f = Math.min(tw / width, th / height);
+        page.scaleContent(f, f);
+        page.setSize(tw, th);
+        const dx = (tw - width * f) / 2, dy = (th - height * f) / 2;
+        if (dx || dy) page.translateContent(dx, dy);
+      }
+    });
+    return await doc.save();
+  }
+
+  function pagesForScope(total, scope) {
+    if (scope === 'first') return [0];
+    if (scope === 'last') return [Math.max(0, total - 1)];
+    return Array.from({ length: total }, (_, i) => i);
+  }
+
+  function hexToRgb01(hex) {
+    const h = (hex || '#000000').replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16) / 255;
+    const g = parseInt(h.substring(2, 4), 16) / 255;
+    const b = parseInt(h.substring(4, 6), 16) / 255;
+    return { r: isNaN(r) ? 0 : r, g: isNaN(g) ? 0 : g, b: isNaN(b) ? 0 : b };
+  }
+
+  function isDarkColor(hex) {
+    const c = hexToRgb01(hex);
+    return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) < 0.5;
+  }
+
+  function anchorPosition(pos, pageW, pageH, itemW, itemH, margin) {
+    const row = (pos || 'mc')[0], col = (pos || 'mc')[1];
+    let x = margin, y = margin;
+    if (col === 'c') x = (pageW - itemW) / 2;
+    if (col === 'r') x = pageW - itemW - margin;
+    if (row === 't') y = pageH - itemH - margin;
+    if (row === 'm') y = (pageH - itemH) / 2;
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+  }
+
+  async function stampTextOnPdf(arrayBuffer, opts) {
+    const { PDFDocument, rgb, StandardFonts } = window.PDFLib;
+    const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const pages = doc.getPages();
+    const c = hexToRgb01(opts.color);
+    pagesForScope(pages.length, opts.pages).forEach(i => {
+      const page = pages[i];
+      if (!page) return;
+      const { width, height } = page.getSize();
+      const tw = font.widthOfTextAtSize(opts.text, opts.size);
+      const th = font.heightAtSize(opts.size);
+      const margin = Math.max(18, opts.size * 0.6);
+      const { x, y } = anchorPosition(opts.position, width, height, tw, th, margin);
+      page.drawText(opts.text, { x, y, size: opts.size, font, color: rgb(c.r, c.g, c.b), opacity: opts.opacity });
+    });
+    return await doc.save();
+  }
+
+  function dataUrlToUint8(dataUrl) {
+    const bin = atob(dataUrl.split(',')[1]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  async function signPdfWithImage(arrayBuffer, opts) {
+    const { PDFDocument, rgb, StandardFonts } = window.PDFLib;
+    const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    const img = await doc.embedPng(dataUrlToUint8(opts.signatureDataUrl));
+    const pages = doc.getPages();
+    const font = opts.signerName ? await doc.embedFont(StandardFonts.Helvetica) : null;
+    pagesForScope(pages.length, opts.pages).forEach(i => {
+      const page = pages[i];
+      if (!page) return;
+      const { width, height } = page.getSize();
+      const sigW = width * ((opts.widthPct || 30) / 100);
+      const sigH = sigW * (img.height / img.width);
+      const margin = 28;
+      const { x, y } = anchorPosition(opts.position, width, height, sigW, sigH, margin);
+      page.drawImage(img, { x, y, width: sigW, height: sigH });
+      if (font && opts.signerName) {
+        page.drawText(opts.signerName, { x, y: Math.max(6, y - 13), size: 10, font, color: rgb(0.15, 0.15, 0.2) });
+      }
+    });
+    return await doc.save();
+  }
+
+  function isCanvasBlank(canvas) {
+    try {
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 3; i < data.length; i += 4) { if (data[i] !== 0) return false; }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function getSignatureDataUrl() {
+    const canvas = document.getElementById('sign-pad');
+    if (!canvas || isCanvasBlank(canvas)) return null;
+    return canvas.toDataURL('image/png');
+  }
+
+  function setupSignaturePad() {
+    const canvas = document.getElementById('sign-pad');
+    if (!canvas) return;
+    canvas.width = 1200; canvas.height = 440;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#0f172a';
+    let drawing = false, last = null;
+    const toPoint = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: (clientX - r.left) * (canvas.width / r.width), y: (clientY - r.top) * (canvas.height / r.height) };
+    };
+    const start = (e) => { drawing = true; last = toPoint(e); if (e.cancelable) e.preventDefault(); };
+    const move = (e) => {
+      if (!drawing) return;
+      const p = toPoint(e);
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      last = p;
+      if (e.cancelable) e.preventDefault();
+    };
+    const end = () => { drawing = false; };
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', move, { passive: false });
+    canvas.addEventListener('touchend', end);
+  }
+
+  window.clearSignature = function () {
+    const canvas = document.getElementById('sign-pad');
+    if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  async function removeImageBackground(file, opts = {}) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = () => rej(new Error('Could not read the image file.'));
+        i.src = url;
+      });
+      const canvas = document.createElement('canvas');
+      const W = canvas.width = img.naturalWidth;
+      const H = canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const imgData = ctx.getImageData(0, 0, W, H);
+      const d = imgData.data;
+      const cornerIdx = [0, (W - 1) * 4, (H - 1) * W * 4, ((H - 1) * W + (W - 1)) * 4];
+      let rr = 0, gg = 0, bb = 0;
+      cornerIdx.forEach(i => { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; });
+      rr /= 4; gg /= 4; bb /= 4;
+      const tol = opts.tolerance || 0;
+      const featherBand = 60;
+      for (let i = 0; i < d.length; i += 4) {
+        const dist = Math.sqrt((d[i] - rr) ** 2 + (d[i + 1] - gg) ** 2 + (d[i + 2] - bb) ** 2);
+        if (dist <= tol) d[i + 3] = 0;
+        else if (opts.feather && dist <= tol + featherBand) {
+          d[i + 3] = Math.round(d[i + 3] * ((dist - tol) / featherBand));
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      return { blob };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawLogoCanvas(canvas, size) {
+    const name = document.getElementById('logo-name')?.value?.trim() || 'Brand';
+    const tagline = document.getElementById('logo-tagline')?.value?.trim() || '';
+    const shape = document.getElementById('logo-shape')?.value || 'rounded';
+    const accent = document.getElementById('logo-accent')?.value || '#6366f1';
+    const bg = document.getElementById('logo-bg')?.value || '#ffffff';
+    const bgMode = document.getElementById('logo-bg-mode')?.value || 'solid';
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    if (bgMode === 'solid') { ctx.fillStyle = bg; ctx.fillRect(0, 0, size, size); }
+    const dark = bgMode === 'solid' ? isDarkColor(bg) : false;
+    const nameColor = dark ? '#ffffff' : '#0f172a';
+    const tagColor = dark ? '#cbd5e1' : '#64748b';
+    const cx = size / 2;
+    const markSize = size * 0.26;
+    const markCY = size * 0.37;
+    if (shape !== 'none') {
+      ctx.fillStyle = accent;
+      const half = markSize / 2;
+      if (shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(cx, markCY, half, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        roundRectPath(ctx, cx - half, markCY - half, markSize, markSize, shape === 'square' ? size * 0.012 : half * 0.42);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(markSize * 0.52)}px 'Plus Jakarta Sans', 'Segoe UI', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((name[0] || 'S').toUpperCase(), cx, markCY + markSize * 0.03);
+    }
+    const nameSize = Math.round(size * 0.072);
+    ctx.fillStyle = nameColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${nameSize}px 'Plus Jakarta Sans', 'Segoe UI', sans-serif`;
+    ctx.fillText(name, cx, markCY + markSize * 0.82);
+    if (tagline) {
+      ctx.fillStyle = tagColor;
+      ctx.font = `500 ${Math.round(size * 0.032)}px 'Plus Jakarta Sans', 'Segoe UI', sans-serif`;
+      ctx.fillText(tagline, cx, markCY + markSize * 0.82 + nameSize);
+    }
+  }
+
+  function renderLogoPreview() {
+    const canvas = document.getElementById('logo-preview');
+    if (canvas) drawLogoCanvas(canvas, 360);
+  }
+
+  function renderQrPreview() {
+    const box = document.getElementById('qr-preview');
+    if (!box) return;
+    const content = document.getElementById('qr-content')?.value?.trim();
+    if (!window.QRCode || !content) {
+      box.innerHTML = '<span class="text-xs text-slate-400">Enter content to see a preview</span>';
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    window.QRCode.toCanvas(canvas, content, {
+      width: 200,
+      margin: 2,
+      errorCorrectionLevel: document.getElementById('qr-ecc')?.value || 'M',
+      color: { dark: document.getElementById('qr-fg')?.value || '#0f172a', light: document.getElementById('qr-bg')?.value || '#ffffff' }
+    }, (err) => {
+      if (err) { box.innerHTML = '<span class="text-xs text-red-500">Could not encode this content</span>'; return; }
+      canvas.style.width = '200px';
+      canvas.style.height = '200px';
+      box.innerHTML = '';
+      box.appendChild(canvas);
+    });
+  }
+
+  function escapeAttr(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function toDateInputValue(d) {
+    const t = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+    return t.toISOString().slice(0, 10);
+  }
+
+  window.addInvoiceRow = function (desc = '', qty = 1, rate = 0) {
+    const box = document.getElementById('inv-items');
+    if (!box) return;
+    const row = document.createElement('div');
+    row.className = 'inv-row grid grid-cols-12 gap-2 items-center';
+    row.innerHTML = `
+      <input type="text" class="inv-desc custom-input col-span-6 text-xs" placeholder="Description" value="${escapeAttr(desc)}">
+      <input type="number" class="inv-qty custom-input col-span-2 text-xs text-center" min="0" step="1" value="${qty}" aria-label="Quantity">
+      <input type="number" class="inv-rate custom-input col-span-3 text-xs text-right" min="0" step="0.01" value="${rate}" aria-label="Rate">
+      <button type="button" class="inv-del col-span-1 text-slate-400 hover:text-red-500 transition py-1" aria-label="Remove line item"><i class="fa-solid fa-xmark"></i></button>`;
+    box.appendChild(row);
+    row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', window.updateInvoiceSummary));
+    row.querySelector('.inv-del').addEventListener('click', () => { row.remove(); window.updateInvoiceSummary(); });
+    window.updateInvoiceSummary();
+  };
+
+  window.updateInvoiceSummary = function () {
+    const box = document.getElementById('inv-summary');
+    if (!box) return;
+    const currency = document.getElementById('inv-currency')?.value || '$';
+    const taxRate = parseFloat(document.getElementById('inv-tax')?.value || '0') || 0;
+    let subtotal = 0;
+    document.querySelectorAll('#inv-items .inv-row').forEach(r => {
+      const qty = parseFloat(r.querySelector('.inv-qty')?.value || '0') || 0;
+      const rate = parseFloat(r.querySelector('.inv-rate')?.value || '0') || 0;
+      subtotal += qty * rate;
+    });
+    const tax = subtotal * (taxRate / 100);
+    const total = subtotal + tax;
+    const money = (n) => `${currency}${n.toFixed(2)}`;
+    box.innerHTML = `
+      <div class="flex justify-between"><span class="text-slate-600">Subtotal</span><span class="font-bold text-slate-900">${money(subtotal)}</span></div>
+      ${taxRate ? `<div class="flex justify-between"><span class="text-slate-600">Tax (${taxRate}%)</span><span class="font-bold text-slate-900">${money(tax)}</span></div>` : ''}
+      <div class="flex justify-between border-t border-indigo-200 pt-1 mt-1"><span class="font-extrabold text-indigo-800">Total</span><span class="font-extrabold text-indigo-800">${money(total)}</span></div>`;
+  };
+
+  window.renderInvoiceItems = function () {
+    const box = document.getElementById('inv-items');
+    if (!box) return;
+    box.innerHTML = '';
+    window.addInvoiceRow('Design services', 1, 500);
+    window.addInvoiceRow('', 1, 0);
+    window.updateInvoiceSummary();
+  };
+
+  function collectInvoiceData() {
+    const rows = Array.from(document.querySelectorAll('#inv-items .inv-row')).map(r => ({
+      desc: r.querySelector('.inv-desc')?.value || '',
+      qty: parseFloat(r.querySelector('.inv-qty')?.value || '0') || 0,
+      rate: parseFloat(r.querySelector('.inv-rate')?.value || '0') || 0
+    })).filter(r => r.desc || r.qty || r.rate);
+    return {
+      fromName: document.getElementById('inv-from-name')?.value || '',
+      fromDetails: document.getElementById('inv-from-details')?.value || '',
+      toName: document.getElementById('inv-to-name')?.value || '',
+      toDetails: document.getElementById('inv-to-details')?.value || '',
+      number: document.getElementById('inv-number')?.value || 'INV-0001',
+      date: document.getElementById('inv-date')?.value || '',
+      due: document.getElementById('inv-due')?.value || '',
+      currency: document.getElementById('inv-currency')?.value || '$',
+      taxRate: parseFloat(document.getElementById('inv-tax')?.value || '0') || 0,
+      note: document.getElementById('inv-note')?.value || '',
+      rows
+    };
+  }
+
+  function buildInvoicePdf(jsPDF, data) {
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const M = 48;
+    const fmt = (n) => `${data.currency}${Number(n || 0).toFixed(2)}`;
+
+    doc.setFillColor(79, 70, 229);
+    doc.rect(0, 0, W, 96, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(26);
+    doc.text('INVOICE', M, 60);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(`#${data.number}`, W - M, 46, { align: 'right' });
+    if (data.date) doc.text(`Date: ${data.date}`, W - M, 62, { align: 'right' });
+    if (data.due) doc.text(`Due: ${data.due}`, W - M, 78, { align: 'right' });
+
+    let y = 138;
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('From', M, y);
+    doc.text('Bill To', W / 2 + 12, y);
+    y += 16;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(30, 41, 59);
+    const colW = W / 2 - M - 24;
+    const fromNameLines = doc.splitTextToSize(data.fromName || '', colW);
+    const toNameLines = doc.splitTextToSize(data.toName || '', colW);
+    doc.text(fromNameLines, M, y);
+    doc.text(toNameLines, W / 2 + 12, y);
+    doc.setFontSize(9);
+    doc.setTextColor(100, 116, 139);
+    const fromLines = data.fromDetails ? doc.splitTextToSize(data.fromDetails, colW) : [];
+    const toLines = data.toDetails ? doc.splitTextToSize(data.toDetails, colW) : [];
+    const baseY = y + fromNameLines.length * 12;
+    if (fromLines.length) doc.text(fromLines, M, baseY);
+    if (toLines.length) doc.text(toLines, W / 2 + 12, baseY);
+    y = baseY + Math.max(fromLines.length, toLines.length) * 12 + 16;
+
+    const colDesc = M, colQty = W - M - 200, colRate = W - M - 120, colAmt = W - M;
+    doc.setFillColor(241, 245, 249);
+    doc.rect(M, y, W - M * 2, 24, 'F');
+    doc.setTextColor(51, 65, 85);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text('DESCRIPTION', colDesc + 8, y + 16);
+    doc.text('QTY', colQty + 30, y + 16, { align: 'right' });
+    doc.text('RATE', colRate + 50, y + 16, { align: 'right' });
+    doc.text('AMOUNT', colAmt - 8, y + 16, { align: 'right' });
+    y += 24;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(30, 41, 59);
+    let subtotal = 0;
+    (data.rows.length ? data.rows : [{ desc: 'Item', qty: 1, rate: 0 }]).forEach((r, idx) => {
+      const amount = (r.qty || 0) * (r.rate || 0);
+      subtotal += amount;
+      if (y > H - 160) { doc.addPage(); y = 60; }
+      if (idx % 2 === 1) { doc.setFillColor(248, 250, 252); doc.rect(M, y, W - M * 2, 22, 'F'); }
+      doc.text(doc.splitTextToSize(r.desc || '-', colQty - colDesc - 16)[0] || '-', colDesc + 8, y + 15);
+      doc.text(String(r.qty || 0), colQty + 30, y + 15, { align: 'right' });
+      doc.text(fmt(r.rate), colRate + 50, y + 15, { align: 'right' });
+      doc.text(fmt(amount), colAmt - 8, y + 15, { align: 'right' });
+      y += 22;
+    });
+
+    y += 10;
+    const tax = subtotal * ((data.taxRate || 0) / 100);
+    const total = subtotal + tax;
+    const tx = W - M - 210;
+    doc.setDrawColor(226, 232, 240);
+    doc.line(tx, y, W - M, y);
+    y += 18;
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Subtotal', tx, y);
+    doc.text(fmt(subtotal), W - M, y, { align: 'right' });
+    if (data.taxRate) { y += 16; doc.text(`Tax (${data.taxRate}%)`, tx, y); doc.text(fmt(tax), W - M, y, { align: 'right' }); }
+    y += 24;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Total Due', tx, y);
+    doc.text(fmt(total), W - M, y, { align: 'right' });
+
+    if (data.note) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text(doc.splitTextToSize(data.note, W - M * 2), M, H - 70);
+    }
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text('Generated locally with StudioSuite 50 — your data never left your device.', M, H - 32);
+
+    return doc.output('blob');
+  }
+
+  function collectResumeData() {
+    return {
+      name: document.getElementById('res-name')?.value || '',
+      title: document.getElementById('res-title')?.value || '',
+      email: document.getElementById('res-email')?.value || '',
+      phone: document.getElementById('res-phone')?.value || '',
+      location: document.getElementById('res-location')?.value || '',
+      website: document.getElementById('res-website')?.value || '',
+      summary: document.getElementById('res-summary')?.value || '',
+      skills: document.getElementById('res-skills')?.value || '',
+      experience: document.getElementById('res-experience')?.value || '',
+      education: document.getElementById('res-education')?.value || ''
+    };
+  }
+
+  function buildResumePdf(jsPDF, d) {
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const M = 48;
+    let y = 56;
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.text(d.name || 'Your Name', M, y);
+    y += 22;
+    if (d.title) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.setTextColor(79, 70, 229);
+      doc.text(d.title, M, y);
+      y += 16;
+    }
+    const contact = [d.email, d.phone, d.location, d.website].filter(Boolean).join('   •   ');
+    if (contact) {
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text(doc.splitTextToSize(contact, W - M * 2), M, y);
+      y += 18;
+    }
+    doc.setDrawColor(226, 232, 240);
+    doc.line(M, y, W - M, y);
+    y += 22;
+
+    const sectionTitle = (t) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setTextColor(15, 23, 42);
+      doc.text(String(t).toUpperCase(), M, y);
+      y += 6;
+      doc.setDrawColor(79, 70, 229);
+      doc.setLineWidth(1.4);
+      doc.line(M, y, M + 34, y);
+      doc.setLineWidth(0.5);
+      y += 15;
+    };
+
+    if (d.summary.trim()) {
+      sectionTitle('Summary');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(51, 65, 85);
+      const lines = doc.splitTextToSize(d.summary.trim(), W - M * 2);
+      doc.text(lines, M, y);
+      y += lines.length * 13 + 12;
+    }
+
+    if (d.skills.trim()) {
+      sectionTitle('Skills');
+      const skills = d.skills.split(',').map(s => s.trim()).filter(Boolean);
+      doc.setFontSize(10);
+      let sx = M, sy = y;
+      skills.forEach(s => {
+        const w = doc.getTextWidth(s) + 20;
+        if (sx + w > W - M) { sx = M; sy += 26; }
+        doc.setFillColor(238, 242, 255);
+        doc.roundedRect(sx, sy - 11, w, 18, 9, 9, 'F');
+        doc.setTextColor(67, 56, 202);
+        doc.text(s, sx + 10, sy + 2);
+        sx += w + 8;
+      });
+      y = sy + 30;
+    }
+
+    if (d.experience.trim()) {
+      sectionTitle('Experience');
+      doc.setFontSize(10);
+      d.experience.trim().split('\n').filter(l => l.trim()).forEach(line => {
+        const parts = line.split('|').map(p => p.trim());
+        const role = parts[0] || '', company = parts[1] || '', period = parts[2] || '', desc = parts[3] || '';
+        if (y > H - 100) { doc.addPage(); y = 60; }
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        doc.text(role, M, y);
+        if (period) {
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(100, 116, 139);
+          doc.text(period, W - M, y, { align: 'right' });
+        }
+        y += 13;
+        if (company) { doc.setFont('helvetica', 'italic'); doc.setTextColor(79, 70, 229); doc.text(company, M, y); y += 13; }
+        if (desc) {
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(51, 65, 85);
+          const dl = doc.splitTextToSize(desc, W - M * 2);
+          doc.text(dl, M, y);
+          y += dl.length * 13;
+        }
+        y += 9;
+      });
+    }
+
+    if (d.education.trim()) {
+      if (y > H - 120) { doc.addPage(); y = 60; }
+      sectionTitle('Education');
+      doc.setFontSize(10);
+      d.education.trim().split('\n').filter(l => l.trim()).forEach(line => {
+        const parts = line.split('|').map(p => p.trim());
+        if (y > H - 80) { doc.addPage(); y = 60; }
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        doc.text(parts[0] || '', M, y);
+        if (parts[2]) {
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(100, 116, 139);
+          doc.text(parts[2], W - M, y, { align: 'right' });
+        }
+        y += 13;
+        if (parts[1]) { doc.setFont('helvetica', 'normal'); doc.setTextColor(79, 70, 229); doc.text(parts[1], M, y); y += 13; }
+        y += 7;
+      });
+    }
+
+    return doc.output('blob');
   }
 
   function showResultPreviewPanel(tool, blob, filename) {
@@ -3506,7 +4897,9 @@ document.addEventListener('DOMContentLoaded', () => {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     try {
       const targetLang = document.getElementById('ctrl-quiz-language')?.value ||
+                         document.getElementById('ctrl-summary-lang')?.value ||
                          document.getElementById('ctrl-summary-language')?.value ||
+                         document.getElementById('ctrl-chat-lang')?.value ||
                          document.getElementById('ctrl-chat-language')?.value || 'en';
       const buffer = await file.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
@@ -3525,6 +4918,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (qet) qet.value = state.extractedText;
       const oet = document.getElementById('ocr-extracted-text');
       if (oet) oet.value = state.extractedText;
+      const cs = document.getElementById('chat-doc-status');
+      if (cs) cs.textContent = state.extractedText ? `${state.extractedText.length.toLocaleString()} chars loaded` : 'No document loaded';
       if (typeof updateQuizStats === 'function') updateQuizStats();
       return state.extractedText;
     } catch (e) {
@@ -4651,6 +6046,60 @@ document.addEventListener('DOMContentLoaded', () => {
     const footer = `\n\n🔑 KEY TERMS: ${kws.slice(0, 8).join(' • ')}`;
     return header + bullets + footer;
   }
+
+  // ── AI Document Chat (100% in-browser retrieval over the extracted text) ──
+  function answerDocumentQuestion(question) {
+    const text = state.extractedText || '';
+    if (!text.trim()) {
+      return "I don't have any document text yet. Upload a PDF above and I'll answer questions about it. Everything stays in your browser — nothing is sent anywhere.";
+    }
+    const q = question.toLowerCase();
+    const sentences = getSentences(text);
+    if (!sentences.length) {
+      return 'This document has very little extractable text. Try a text-based PDF (scanned images need OCR first).';
+    }
+    if (/summari[sz]e|summary|overview|tl;?dr/.test(q)) {
+      return 'Here is a quick summary:\n\n' + sentences.slice(0, 6).map(s => '• ' + s).join('\n\n');
+    }
+    const stop = new Set(['what', 'is', 'the', 'of', 'a', 'an', 'this', 'document', 'are', 'how', 'to', 'in', 'and', 'or', 'for', 'on', 'does', 'do', 'can', 'you', 'me', 'about', 'tell', 'which', 'who', 'when', 'where', 'why', 'main', 'key', 'with', 'that', 'it']);
+    const terms = q.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w));
+    const scored = sentences.map(s => {
+      const sl = s.toLowerCase();
+      let score = 0;
+      terms.forEach(t => { if (sl.includes(t)) score += 2; });
+      return { s, score };
+    }).sort((a, b) => b.score - a.score);
+    const hits = scored.filter(o => o.score > 0).slice(0, 4).map(o => o.s);
+    if (hits.length) return 'Here is what I found in the document:\n\n' + hits.map(s => '• ' + s).join('\n\n');
+    return "I couldn't find that exact topic in the document. Try rephrasing, or ask about the main topic or key takeaways.\n\nMost relevant snippet:\n• " + sentences[0];
+  }
+
+  function appendChatBubble(role, text) {
+    const thread = document.getElementById('chat-thread');
+    if (!thread) return;
+    const row = document.createElement('div');
+    row.className = `chat-row chat-row-${role}`;
+    row.innerHTML = `<div class="chat-avatar"><i class="fa-solid ${role === 'ai' ? 'fa-robot' : 'fa-user'}"></i></div><div class="chat-bubble chat-bubble-${role}"></div>`;
+    row.querySelector('.chat-bubble').textContent = text;
+    thread.appendChild(row);
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  window.sendChatMessage = function () {
+    const input = document.getElementById('chat-input');
+    if (!input) return;
+    const q = input.value.trim();
+    if (!q) return;
+    appendChatBubble('user', q);
+    input.value = '';
+    appendChatBubble('ai', answerDocumentQuestion(q));
+  };
+
+  window.askChatSuggestion = function (q) {
+    const input = document.getElementById('chat-input');
+    if (input) input.value = q;
+    window.sendChatMessage();
+  };
 
   window.resetStudioControlsDefaults = function() {
     const paper = document.getElementById('univ-paper-size');

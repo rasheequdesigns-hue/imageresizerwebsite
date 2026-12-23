@@ -64,7 +64,7 @@
       }
 
       containerEl.innerHTML = `
-        <div id="drive-drop-zone" class="max-w-7xl mx-auto px-4 py-6 sm:py-8 space-y-6 min-h-[75vh] relative">
+        <div id="drive-drop-zone" class="max-w-7xl mx-auto px-4 py-6 sm:py-8 pb-28 space-y-6 min-h-[75vh] relative">
           <!-- Workspace Header -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-3">
@@ -85,6 +85,12 @@
                 <i class="fa-solid fa-arrow-left"></i> All Tools
               </a>
             </div>
+          </div>
+
+          <!-- Local storage explanation -->
+          <div class="flex items-start gap-2.5 p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 text-[11px] text-indigo-800 leading-relaxed">
+            <i class="fa-solid fa-circle-info text-indigo-600 mt-0.5 flex-shrink-0"></i>
+            <p>Everything here is saved locally in your browser (IndexedDB) &mdash; nothing is uploaded to a server. Storage is limited by your browser/device (typically a few hundred MB to a few GB). Clearing your browser data, or using private/incognito mode, will erase these files, so keep originals elsewhere.</p>
           </div>
 
           <!-- Toolbar: Breadcrumbs + Search + View Toggle -->
@@ -642,7 +648,7 @@
       document.getElementById('drive-fab-root')?.remove();
       const root = document.createElement('div');
       root.id = 'drive-fab-root';
-      root.className = 'fixed bottom-6 right-5 sm:right-8 z-50 flex flex-col items-end gap-3';
+      root.className = 'fixed bottom-24 sm:bottom-24 right-5 sm:right-8 z-50 flex flex-col items-end gap-3';
       root.innerHTML = `
         <div id="drive-fab-menu" class="hidden bg-white rounded-2xl border border-slate-200 shadow-2xl p-2 w-60 space-y-1 animate-fade-in">
           <button type="button" data-fab="scan" class="w-full px-3.5 py-2.5 rounded-xl hover:bg-cyan-50 text-left flex items-center gap-3 transition">
@@ -667,8 +673,8 @@
           </button>
         </div>
 
-        <button type="button" id="drive-fab-btn" aria-label="New item" class="w-14 h-14 rounded-2xl btn-gradient shadow-xl flex items-center justify-center text-2xl transition-transform">
-          <i id="drive-fab-icon" class="fa-solid fa-plus transition-transform duration-200"></i>
+        <button type="button" id="drive-fab-btn" aria-label="New item" class="w-14 h-14 rounded-2xl btn-gradient shadow-xl flex items-center justify-center text-2xl transition-transform" style="line-height:1;">
+          <i id="drive-fab-icon" class="fa-solid fa-plus" style="display:inline-block; transform-origin:center; transition:transform 0.2s ease;"></i>
         </button>
       `;
       document.body.appendChild(root);

@@ -965,7 +965,7 @@ class PDFEngine {
    * Fixed Dimensions (with aspect ratio lock), Percentage Scale, Target File Size Limit
    */
   static async batchResizeImages(imageFiles, config = {}, onProgress = null) {
-    const { mode = 'fixed', width, height, lockAspect = true, percent = 50, targetSizeKB = 500 } = config;
+    const { mode = 'fixed', width, height, lockAspect = true, percent = 50, targetSizeKB = 500, outputFormat = 'auto', quality = 0.9 } = config;
     const processed = [];
 
     for (let idx = 0; idx < imageFiles.length; idx++) {
@@ -1018,18 +1018,24 @@ class PDFEngine {
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, targetW, targetH);
 
-          const fmt = file.type || 'image/jpeg';
+          const fmt = outputFormat === 'jpg' ? 'image/jpeg'
+            : outputFormat === 'png' ? 'image/png'
+            : outputFormat === 'webp' ? 'image/webp'
+            : (file.type || 'image/jpeg');
+          const q = Math.min(1, Math.max(0.1, parseFloat(quality) || 0.9));
+          const ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+          const baseName = file.name.replace(/\.[^/.]+$/, '');
           canvas.toBlob(blob => {
             resolve({
-              name: `resized_${file.name}`,
+              name: `${baseName}.${ext}`,
               blob,
               originalSize: file.size,
               newSize: blob.size,
               width: targetW,
               height: targetH,
-              dataUrl: canvas.toDataURL(fmt, 0.9)
+              dataUrl: canvas.toDataURL(fmt, q)
             });
-          }, fmt, 0.9);
+          }, fmt, q);
         };
         img.src = dataUrl;
       });
